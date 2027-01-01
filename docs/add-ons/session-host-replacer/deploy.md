@@ -20,6 +20,11 @@ Publish the add-on Template Spec from the repository root, then deploy it from *
 ```
 
 Select **AVD Session Host Replacer**, choose **Deploy**, complete the form, and create the deployment. After submission, download and retain the exported parameter file. The form covers identity, host pool, session hosts, networking, infrastructure, and monitoring choices.
+The host pool selector searches the selected subscription using Azure Resource Graph. Recently
+created pools may take time to appear. Select a standard host pool only. The form shows an error
+for pools tagged `hostPoolManagementType: Automated`, but cannot identify automated pools with a
+missing or incorrect tag. The message does not block deployment. Automated pools manage their
+own session hosts and are not supported.
 
 ### Subsequent deployments: PowerShell
 

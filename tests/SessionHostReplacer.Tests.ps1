@@ -17,6 +17,53 @@ BeforeAll {
     $functionAppModulePath = Join-Path $repoRoot 'deployments\shared\modules\orchestration\functionApp\functionApp.bicep'
 }
 
+Describe 'Session host add-on host pool selection' {
+    It 'scopes the host pool selector and preserves the selected ID in <Form>' -TestCases @(
+        @{ Form = 'sessionHosts' }
+        @{ Form = 'sessionHostReplacer' }
+    ) {
+        param($Form)
+        $form = Get-Content -LiteralPath (Join-Path $repoRoot "deployments\add-ons\$Form\uiFormDefinition.json") -Raw | ConvertFrom-Json
+        $basics = $form.view.properties.steps | Where-Object name -eq 'basics'
+        $selector = $basics.elements | Where-Object name -eq 'hostPool'
+        $notice = $basics.elements | Where-Object name -eq 'hostPoolManagementError'
+        $state = @{ basics = @{
+            subscription = @{ subscriptionId = 'test-subscription' }
+            hostPool = @{ id = '/subscriptions/test-subscription/resourceGroups/rg/providers/Microsoft.DesktopVirtualization/hostPools/pool' }
+        } }
+        $selector.type | Should -Be 'Microsoft.Solutions.ResourceSelector'
+        $selector.resourceType | Should -Be 'Microsoft.DesktopVirtualization/hostPools'
+        $selector.constraints.required | Should -BeTrue
+        $basics.elements.name | Should -Not -Contain 'hostPoolsApi'
+        Invoke-CuiExpression $selector.visible @{ basics = @{ subscription = @{ subscriptionId = '' } } } | Should -BeFalse
+        Invoke-CuiExpression $selector.visible $state | Should -BeTrue
+        Invoke-CuiExpression $selector.scope.subscriptionId $state | Should -Be 'test-subscription'
+        Invoke-CuiExpression $form.view.outputs.parameters.hostPoolResourceId $state | Should -Be $state.basics.hostPool.id
+        $properties = $basics.elements | Where-Object name -eq 'hostPoolProps'
+        Invoke-CuiExpression $properties.request.path $state | Should -Be "$($state.basics.hostPool.id)?api-version=2024-04-03"
+        $notice.type | Should -Be 'Microsoft.Common.InfoBox'
+        $notice.options.style | Should -Be 'Error'
+        $notice.options.text | Should -Match 'standard'
+        $notice.options.text | Should -Match 'automated'
+        foreach ($case in @(
+            @{ tag = 'Automated'; expected = $true }
+            @{ tag = 'automated'; expected = $true }
+            @{ tag = 'Standard'; expected = $false }
+            @{ tag = ''; expected = $false }
+        )) {
+            $state.basics.hostPoolProps = @{ tags = @{ hostPoolManagementType = $case.tag } }
+            Invoke-CuiExpression $notice.visible $state | Should -Be $case.expected
+        }
+        $state.basics.hostPoolProps = @{ tags = @{} }
+        Invoke-CuiExpression $notice.visible $state | Should -BeFalse
+        $state.basics.hostPoolProps = @{}
+        Invoke-CuiExpression $notice.visible $state | Should -BeFalse
+        $state.basics.hostPool = @{}
+        $state.basics.hostPoolProps = @{ tags = @{ hostPoolManagementType = 'Automated' } }
+        Invoke-CuiExpression $notice.visible $state | Should -BeFalse
+    }
+}
+
 Describe 'Session Host Replacer Portal initialization' {
     BeforeAll {
         $form = Get-Content -LiteralPath $formPath -Raw | ConvertFrom-Json
