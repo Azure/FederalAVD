@@ -6,6 +6,8 @@
 Find guidance for your task. If you are new to FederalAVD, start with the
 [quick start](get-started/README.md), then choose the guides you need.
 
+![Where FederalAVD docs live: the front door README, the docs library, and cover pages next to the code](images/docs-library-layout.png)
+
 ## Get started
 
 - [Quick start](get-started/README.md): choose a path, deploy, and validate.
@@ -61,5 +63,7 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 - [Air-gapped cloud guidance](plan/air-gapped-clouds.md): plan restricted-cloud deployments.
 - [Naming convention](reference/naming-convention.md): review resource names and overrides.
 - [Graph permissions](reference/graph-permissions.md): configure managed identity permissions.
+
+Changing FederalAVD? See [For maintainers](contribute/README.md).
 
 **Next:** [Get started with FederalAVD](get-started/README.md).

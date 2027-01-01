@@ -48,7 +48,7 @@ The [multi-family Function App composer](orchestration/functionApp/README.md#net
 instead requires independent app and runtime-Storage inputs. Monitoring, Recovery
 Services backup, managed-disk access, and AVD controls are not governed by those policies.
 Resource modules retain their resource-level inputs; see
-[deployment intent and Azure-shaped inputs](../../../docs/plan/architecture.md#deployment-intent-and-azure-shaped-inputs)
+[deployment intent and Azure-shaped inputs](../../../docs/contribute/shared-module-contracts.md#deployment-intent-and-azure-shaped-inputs)
 for the distinction between policy intent and Azure API configuration.
 
 ### Backup orchestration

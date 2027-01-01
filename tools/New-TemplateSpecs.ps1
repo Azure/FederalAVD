@@ -43,7 +43,7 @@ Exceeding that budget stops publication. Each result reports the name/version,
 packaging, checked size, and headroom together. Use -Verbose for candidate sizes.
 Offline checks do not prove Azure service acceptance or deployment compatibility.
 
-See docs\plan\architecture.md, sections Generated-template size budgets and Deduplicated
+See docs\contribute\template-spec-packaging.md, sections Generated-template size budgets and Deduplicated
 Template Spec publisher, for the design rationale and validation requirements.
 
 The publishing resource group is named using the convention with purpose operations

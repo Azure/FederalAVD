@@ -260,7 +260,7 @@ performance and Office tuning. NetApp service level is ignored with Azure Files.
 Existing Profile account inputs use only `fslogixExistingLocalProfileStorageAccountResourceIds`
 and `fslogixExistingRemoteProfileStorageAccountResourceIds`, defaulting to empty arrays.
 Resource-group discovery uses explicit Profile tags; see the
-[consumer contract](../../docs/plan/architecture.md#consumer-contract-and-consistency).
+[consumer contract](../../docs/plan/fslogix-storage-design.md#consumer-contract-and-consistency).
 Authentication, shard count/order, groups and indices remain shared between Profile and Office.
 
 | Setting | Bicep default | Meaning |

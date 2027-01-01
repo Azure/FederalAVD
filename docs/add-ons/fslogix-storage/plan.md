@@ -69,7 +69,7 @@ Manager template deployment.
 
 Parameter files that already supply a domain-credentials vault must add the two VM administrator
 secrets to it. Explicit empty VM credentials without a vault are rejected when the helper is required.
-See [secure deployment credential boundaries](../../plan/architecture.md#secure-deployment-credential-boundaries).
+See [secure deployment credential boundaries](../../plan/credentials.md#secure-deployment-credential-boundaries).
 
 The public template generates secure temporary values when they are omitted. For key precedence,
 the configured Key Vault wins over direct template values.

@@ -10,6 +10,8 @@ See [Third-party notices](../../../THIRD-PARTY-NOTICES.md) for vendor ownership 
 Inventory approval references record maintainer decisions, not independent proof of
 redistribution rights; review the applicable terms for each package and distribution method.
 
+See [artifact lifecycle contracts](reference-artifact-lifecycle.md) for PowerShell packaging and refresh ownership.
+
 ## Repository-managed templates and snapshots
 
 ### Bundled Teams prerequisites

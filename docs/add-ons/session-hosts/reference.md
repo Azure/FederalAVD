@@ -98,7 +98,7 @@ remote Profile accounts are used, separate remote Office accounts. Pair arrays i
 order as Profile accounts and shard groups. Check the exported parameter file before
 deploying multiple shards; the Portal picker is not a data migration or automatic pairing
 tool. Host-group tags without Office mappings require explicit selections.
-See the [upgrade and data-transition precautions](../../plan/architecture.md#separate-profile-and-office-azure-files-accounts).
+See the [upgrade and data-transition precautions](../../plan/fslogix-storage-design.md#separate-profile-and-office-azure-files-accounts).
 
 These inputs consume existing SMB storage regardless of legacy/v2 billing and never convert
 or resize the selected accounts. Storage provisioning and performance tuning belong in the

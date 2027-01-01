@@ -14,7 +14,7 @@ build, containing a storage account with **no firewall** (a documented prerequis
 requires any Key Vault it touches to have **public network access enabled** — a hard conflict with a
 FedRAMP High/IL4/IL5-style policy requiring Key Vaults to disable public network access. See
 "Zero Trust Considerations" and "Policy Considerations" below for the full, cited detail, and
-`docs/plan/architecture.md` ("Image build approach")
+`docs/solutions/image-build/plan.md` ("Image build approach")
 for the side-by-side comparison. These samples exist for teams that have an independent reason to
 use AIB specifically (existing AIB tooling/pipelines, a requirement for AIB's native
 `WindowsUpdate`/`WindowsRestart` customizers, etc.).

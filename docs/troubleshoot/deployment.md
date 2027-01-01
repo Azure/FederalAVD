@@ -27,7 +27,7 @@ credentials through an ordinary object. VM `protectedParameters` and extension `
 protect the resource boundary, but do not redact an earlier nonsecure deployment parameter.
 
 The corrected modules use secure object contracts across these boundaries. See
-[secure deployment credential boundaries](../plan/architecture.md#secure-deployment-credential-boundaries).
+[secure deployment credential boundaries](../plan/credentials.md#secure-deployment-credential-boundaries).
 Rebuild and republish every consuming template before retrying. Updating the source alone does not
 replace scripts or contracts embedded in an existing published Template Spec.
 

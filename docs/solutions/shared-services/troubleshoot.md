@@ -30,7 +30,7 @@ FederalAVD's shared monitoring path explicitly provisions both built-in tables i
 module. The DCR depends on that entire module completing. This applies to newly deployed monitoring
 from Shared Services, standard and automated host pools, and the PoC.
 
-Use rebuilt templates containing the [monitoring table prerequisites](../../plan/architecture.md#monitoring-table-prerequisites).
+Use rebuilt templates containing the [monitoring table prerequisites](monitor.md#monitoring-table-prerequisites).
 The table resources use Microsoft's standard schemas, without supplying custom columns or table
 plan/retention overrides. Do not substitute `Perf_CL`/`Event_CL` or enable a legacy monitoring
 solution merely to initialize tables. No deployment script or arbitrary wait is required by this

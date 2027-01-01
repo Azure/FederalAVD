@@ -104,7 +104,7 @@ Defaults apply to direct template deployments. The Portal form can select differ
 
 The two existing-vault ID parameters can suppress creation and are not returned or modified;
 select existing vaults in consuming deployments. Secure credentials are written only to a new vault.
-See the [unified Key Vault contract](../../plan/architecture.md#existing-and-newly-created-key-vaults).
+See the [unified Key Vault contract](../../plan/credentials.md#existing-and-newly-created-key-vaults).
 
 Backup, Blob, and Queue zone IDs are required when creating a Backup vault with its private
 endpoint and DNS integration enabled. When integration is disabled, configure DNS externally.

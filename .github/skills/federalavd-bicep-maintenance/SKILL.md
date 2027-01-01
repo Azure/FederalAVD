@@ -62,7 +62,7 @@ Entra Kerberos, private endpoint, or NTFS permission orchestration.
 ## Template Spec linked-template packaging
 
 Before changing Template Spec publishing or deduplication, read the
-[design rationale and validation requirements](../../../docs/plan/architecture.md#deduplicated-template-spec-publisher).
+[design rationale and validation requirements](../../../docs/contribute/template-spec-packaging.md#deduplicated-template-spec-publisher).
 Keep Bicep as the source of truth and tracked ARM as compiler output. The
 publisher extracts eligible nested templates into linked artifacts only in the
 publication copy; do not hand-edit generated ARM or restructure deployment logic
