@@ -1577,9 +1577,40 @@ Describe 'Configure artifact policy regressions' {
             $CalendarWindowScope = 'Unchanged'
             $CalendarWindowMonths = 1
             $AutomaticUpdates = 'Unchanged'
+            $OutlookAlwaysEnabledAddins = @()
+            $SkypePasswordStorage = 'Unchanged'
             $cacheKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode'
             Mock Get-ItemProperty { [pscustomobject]@{ Present = $true } }
             Mock Remove-ItemProperty {}
+        }
+
+        It 'leaves optional Outlook add-ins and Skype password policy unchanged by default' {
+            $EmailCacheTime = 'Unchanged'
+            . $officeBlock
+            @($script:PolicyWrites | Where-Object RegistryKeyPath -Match 'Outlook\\Resiliency').Count | Should -Be 0
+            @($script:PolicyWrites | Where-Object RegistryValue -EQ 'savepassword').Count | Should -Be 0
+            Should -Invoke Clear-PolicyRegistryKeyValues -Times 0
+            Should -Invoke Remove-PolicyRegistryValue -Times 0
+        }
+
+        It 'can enable or remove the Skype password policy' {
+            $EmailCacheTime = 'Unchanged'
+            $SkypePasswordStorage = 'Enabled'
+            . $officeBlock
+            Assert-PolicyDword 'savepassword' 1 'SOFTWARE\Policies\Microsoft\Office\16.0\Lync' -Scope Computer
+            $SkypePasswordStorage = 'NotConfigured'
+            . $officeBlock
+            Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter {
+                $Scope -eq 'Computer' -and
+                $RegistryKeyPath -eq 'SOFTWARE\Policies\Microsoft\Office\16.0\Lync' -and
+                $RegistryValue -eq 'savepassword'
+            }
+        }
+
+        It 'rejects invalid and duplicate ProgIDs before preview or writes' {
+            foreach ($invalid in @(@(''), @(' bad'), @('Vendor\Addin'), @('policyon'), @('**Del.Test'), @('Vendor.Addin', 'vendor.addin'))) {
+                { & $officePath -WhatIf -OutlookAlwaysEnabledAddins $invalid } | Should -Throw '*OutlookAlwaysEnabledAddins*'
+            }
         }
 
         It 'writes both DWORDs for <EmailCacheTime>, including required zeros' -TestCases @(
@@ -1794,6 +1825,88 @@ Describe 'Image Build browser policy customization pipeline' {
         $module | Should -Match "(?s)name: 'Arguments'\s+value: customization\.arguments!"
     }
 
+    It 'passes Office add-ins and Skype settings through the ZIP runner while retaining existing list instructions' {
+        $artifact = 'Configure-Office365Policy'
+        $artifactRoot = Join-Path $repoRoot "customer-examples\artifacts\$artifact"
+        $artifactPath = Join-Path $artifactRoot 'Configure-Office365.ps1'
+        $artifactAst = [Management.Automation.Language.Parser]::ParseFile($artifactPath, [ref]$null, [ref]$null)
+        foreach ($definition in $artifactAst.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) |
+            Where-Object Name -In @('Set-PRegEntry', 'Read-PRegFile', 'Write-PRegFile')) {
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+        $script:_PRegEnc = [Text.Encoding]::Unicode
+
+        $fixture = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $packageRoot = Join-Path $fixture 'package'
+        $null = New-Item -Path $packageRoot -ItemType Directory -Force
+        Copy-Item -LiteralPath $artifactPath -Destination $packageRoot
+        Copy-Item -LiteralPath (Join-Path $artifactRoot 'AdminTemplates') -Destination $packageRoot -Recurse
+        $script:fixtureArchive = Join-Path $fixture "$artifact.zip"
+        Compress-Archive -Path (Join-Path $packageRoot '*') -DestinationPath $script:fixtureArchive
+        $savedEnvironment = @{}
+        foreach ($key in @('SystemRoot', 'WINDIR', 'TEMP', 'SUPPRESS_FILELOG')) {
+            $savedEnvironment[$key] = [Environment]::GetEnvironmentVariable($key)
+        }
+        $originalLocation = Get-Location
+        try {
+            $env:SystemRoot = Join-Path $fixture 'Windows'
+            $env:WINDIR = $env:SystemRoot
+            $env:TEMP = Join-Path $fixture 'Temp'
+            $null = New-Item -Path (Join-Path $env:SystemRoot 'Logs'), $env:TEMP -ItemType Directory -Force
+            $addinKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList'
+            $userPolicy = Join-Path $env:SystemRoot 'System32\GroupPolicy\User\Registry.pol'
+            $entries = [Collections.Generic.List[hashtable]]::new()
+            Set-PRegEntry -Entries $entries -Key $addinKey -Name '**DelVals.' -Type 1 -Data ([byte[]](0, 0))
+            Set-PRegEntry -Entries $entries -Key $addinKey -Name 'Vendor.Existing' -Type 1 -Data ([Text.Encoding]::Unicode.GetBytes("2`0"))
+            Set-PRegEntry -Entries $entries -Key $addinKey -Name '**Del.Vendor.Required' -Type 1 -Data ([byte[]](0, 0))
+            Set-PRegEntry -Entries $entries -Key 'Software\Other' -Name 'Preserve' -Type 4 -Data ([BitConverter]::GetBytes([uint32]42))
+            Write-PRegFile -Path $userPolicy -Entries $entries
+
+            $Name = $artifact
+            $Arguments = "-AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged -OutlookAlwaysEnabledAddins @('Vendor.Required','Vendor.Second') -SkypePasswordStorage Disabled"
+            $Uri = 'https://artifacts.example.invalid/office.zip'
+            $BlobStorageSuffix = 'storage.example.invalid'
+            $UserAssignedIdentityClientId = ''
+            $APIVersion = '2018-02-01'
+            $BuildDir = Join-Path $fixture 'Build'
+            $SuccessExitCodes = '0,3010'
+            $LogFile = Join-Path $env:SystemRoot "Logs\$Name.log"
+            & $runnerBody | Out-Null
+
+            $actual = Read-PRegFile -Path $userPolicy
+            $list = @($actual | Where-Object Key -EQ $addinKey)
+            @($list | Where-Object Name -EQ '**DelVals.').Count | Should -Be 1
+            $list[0].Name | Should -Be '**DelVals.'
+            @($list | Where-Object Name -EQ '**Del.Vendor.Required').Count | Should -Be 0
+            foreach ($pair in @(
+                @{ Name = 'Vendor.Existing'; Value = '2' }
+                @{ Name = 'Vendor.Required'; Value = '1' }
+                @{ Name = 'Vendor.Second'; Value = '1' }
+            )) {
+                $entry = @($list | Where-Object Name -EQ $pair.Name)
+                $entry.Count | Should -Be 1
+                $entry[0].Type | Should -Be 1
+                [Text.Encoding]::Unicode.GetString($entry[0].Data).TrimEnd([char]0) | Should -BeExactly $pair.Value
+            }
+            $enabled = @($list | Where-Object Name -EQ 'policyon')
+            $enabled.Count | Should -Be 1
+            $enabled[0].Type | Should -Be 4
+            [BitConverter]::ToUInt32($enabled[0].Data, 0) | Should -Be 1
+            @($actual | Where-Object { $_.Key -eq 'Software\Other' -and $_.Name -eq 'Preserve' }).Count | Should -Be 1
+            $machine = Read-PRegFile -Path (Join-Path $env:SystemRoot 'System32\GroupPolicy\Machine\Registry.pol')
+            $skype = @($machine | Where-Object { $_.Key -eq 'SOFTWARE\Policies\Microsoft\Office\16.0\Lync' -and $_.Name -eq 'savepassword' })
+            $skype.Count | Should -Be 1
+            $skype[0].Type | Should -Be 4
+            [BitConverter]::ToUInt32($skype[0].Data, 0) | Should -Be 0
+        }
+        finally {
+            Set-Location -LiteralPath $originalLocation
+            foreach ($key in $savedEnvironment.Keys) {
+                [Environment]::SetEnvironmentVariable($key, $savedEnvironment[$key])
+            }
+        }
+    }
+
     It 'passes a simulated Portal or parameter-file list through the ZIP runner to <Browser> Registry.pol' -TestCases @(
         @{ Browser = 'Edge'; BrowserKey = 'Software\Policies\Microsoft\Edge' }
         @{ Browser = 'Chrome'; BrowserKey = 'Software\Policies\Google\Chrome' }
@@ -1877,6 +1990,7 @@ Describe 'Policy file lifecycle: <Name>' -ForEach @(
     @{ Name = 'Configure-Office365Policy'; File = 'Configure-Office365.ps1' }
     @{ Name = 'Configure-OneDrivePolicy'; File = 'Configure-OneDrivePolicy.ps1' }
     @{ Name = 'Configure-PointAndPrintPolicy'; File = 'Configure-PointAndPrintPolicy.ps1' }
+    @{ Name = 'Configure-WindowsTimePolicy'; File = 'Configure-WindowsTimePolicy.ps1' }
     @{ Name = 'Configure-WindowsUpdatePolicy'; File = 'Configure-WindowsUpdatePolicy.ps1' }
 ) {
     BeforeAll {
@@ -2029,5 +2143,359 @@ Describe 'Policy file lifecycle: <Name>' -ForEach @(
         }
         @($script:_PolQueue | Where-Object Name -eq '**Del.WarningMinDiskSpaceLimitInMB').Count | Should -Be 1
         @($script:_PolQueue | Where-Object { $_.Key -like '*\AllowTenantList' -and $_.Name -eq '**DelVals.' }).Count | Should -Be 1
+    }
+}
+
+BeforeAll {
+    $repoRoot = Split-Path -Parent $PSScriptRoot
+    $artifactRoot = Join-Path $repoRoot 'customer-examples/artifacts'
+    function Import-ArtifactFunctions {
+        param([string]$Path)
+        $parseErrors = $null
+        $syntax = [Management.Automation.Language.Parser]::ParseFile($Path, [ref]$null, [ref]$parseErrors)
+        if ($parseErrors) { throw $parseErrors }
+        foreach ($definition in $syntax.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false)) {
+            . ([scriptblock]::Create("function global:$($definition.Name) $($definition.Body.Extent.Text)"))
+        }
+    }
+}
+
+Describe 'Windows Time NTP policy' {
+    BeforeAll {
+        $timePath = Join-Path $artifactRoot 'Configure-WindowsTimePolicy\Configure-WindowsTimePolicy.ps1'
+        Import-ArtifactFunctions (Join-Path $artifactRoot 'Configure-DNSClientPolicy\Configure-DNSClientPolicy.ps1')
+        $script:_PRegEnc = [Text.Encoding]::Unicode
+        $originalSystemRoot = $env:SystemRoot
+    }
+    BeforeEach {
+        $sandbox = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $env:SystemRoot = $sandbox
+        $machine = Join-Path $sandbox 'System32\GroupPolicy\Machine'
+        $null = New-Item -ItemType Directory -Path $machine -Force
+        $policyPath = Join-Path $machine 'Registry.pol'
+        $gptPath = Join-Path (Split-Path -Parent $machine) 'gpt.ini'
+    }
+    AfterEach { $env:SystemRoot = $originalSystemRoot }
+
+    It 'stages and resets only its machine settings while preserving unrelated policy' {
+        $entries = [Collections.Generic.List[hashtable]]::new()
+        $parameters = 'Software\Policies\Microsoft\W32time\Parameters'
+        $client = 'Software\Policies\Microsoft\W32time\TimeProviders\NtpClient'
+        Set-PRegEntry $entries $parameters '**DelVals.' 1 ([byte[]](0, 0))
+        Set-PRegEntry $entries $parameters '**Del.NtpServer' 1 ([byte[]](0, 0))
+        Set-PRegEntry $entries $client 'SpecialPollInterval' 4 ([BitConverter]::GetBytes([uint32]2048))
+        Set-PRegEntry $entries 'Software\Unrelated' 'Keep' 4 ([BitConverter]::GetBytes([uint32]42))
+        Write-PRegFile $policyPath $entries
+        [IO.File]::WriteAllText($gptPath, "[General]`r`nVersion=131075`r`ngPCUserExtensionNames=[user]`r`n[Other]`r`nKeep=1`r`n")
+
+        & $timePath -Peers 'ntp1.example.com', '192.0.2.1', 'ntp2.example.com,0x8', 'ntp3.example.com,0x9'
+        & $timePath -Peers 'ntp1.example.com', '192.0.2.1', 'ntp2.example.com,0x8', 'ntp3.example.com,0x9'
+        $result = Read-PRegFile $policyPath
+        $server = @($result | Where-Object { $_.Key -eq $parameters -and $_.Name -eq 'NtpServer' })
+        $server.Count | Should -Be 1
+        $server[0].Type | Should -Be 1
+        [Text.Encoding]::Unicode.GetString($server[0].Data).TrimEnd([char]0) |
+            Should -BeExactly 'ntp1.example.com,0x8 192.0.2.1,0x8 ntp2.example.com,0x8 ntp3.example.com,0x9'
+        $type = @($result | Where-Object { $_.Key -eq $parameters -and $_.Name -eq 'Type' })
+        $type.Count | Should -Be 1
+        $type[0].Type | Should -Be 1
+        [Text.Encoding]::Unicode.GetString($type[0].Data).TrimEnd([char]0) | Should -BeExactly 'NTP'
+        $enabled = @($result | Where-Object { $_.Key -eq $client -and $_.Name -eq 'Enabled' })
+        $enabled.Count | Should -Be 1
+        $enabled[0].Type | Should -Be 4
+        [BitConverter]::ToUInt32($enabled[0].Data, 0) | Should -Be 1
+        @($result | Where-Object { $_.Name -eq '**Del.NtpServer' }).Count | Should -Be 0
+        @($result | Where-Object { $_.Name -eq '**DelVals.' }).Count | Should -Be 1
+        @($result | Where-Object { $_.Name -eq 'SpecialPollInterval' }).Count | Should -Be 1
+        @($result | Where-Object { $_.Name -eq 'Keep' }).Count | Should -Be 1
+        $result.Count | Should -Be 6
+        Test-Path (Join-Path $sandbox 'System32\GroupPolicy\User\Registry.pol') | Should -BeFalse
+        $gpt = [IO.File]::ReadAllText($gptPath)
+        $gpt | Should -Match '(?m)^Version=131077\r?$'
+        $gpt | Should -Match 'gPCUserExtensionNames=\[user\]'
+        $gpt | Should -Match '(?s)\[Other\]\r?\nKeep=1'
+
+        & $timePath -Reset
+        $result = Read-PRegFile $policyPath
+        foreach ($name in @('NtpServer', 'Type', 'Enabled')) {
+            @($result | Where-Object { $_.Name -eq $name }).Count | Should -Be 0
+            @($result | Where-Object { $_.Name -eq "**Del.$name" }).Count | Should -Be 1
+        }
+        @($result | Where-Object { $_.Name -eq 'SpecialPollInterval' }).Count | Should -Be 1
+        @($result | Where-Object { $_.Name -eq 'Keep' }).Count | Should -Be 1
+    }
+
+    It 'rejects invalid input and malformed policy without overwriting existing bytes' {
+        foreach ($arguments in @(@{}, @{ Peers = 'ntp.example.com,0x1' }, @{ Peers = '999.999.999.999,0x8' },
+            @{ Peers = 'ntp.example.com,0x8,0x9' }, @{ Peers = @('ntp.example.com', '') },
+            @{ Peers = 'ntp.example.com,0x8'; Reset = $true })) {
+            { & $timePath @arguments } | Should -Throw
+            Test-Path $policyPath | Should -BeFalse
+        }
+        [IO.File]::WriteAllBytes($policyPath, [byte[]](1, 2, 3))
+        { & $timePath -Peers 'ntp.example.com,0x8' } | Should -Throw
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($policyPath)) | Should -Be 'AQID'
+        Test-Path $gptPath | Should -BeFalse
+        [IO.File]::WriteAllBytes($policyPath, [byte[]](0x50, 0x52, 0x65, 0x67, 1, 0, 0, 0))
+        [IO.File]::WriteAllText($gptPath, "[General]`r`nVersion=invalid`r`n")
+        { & $timePath -Peers 'ntp.example.com,0x8' } | Should -Throw
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($policyPath)) | Should -Be 'UFJlZwEAAAA='
+        [IO.File]::ReadAllText($gptPath) | Should -Be "[General]`r`nVersion=invalid`r`n"
+    }
+}
+
+Describe 'DNS suffix search order policy' {
+    BeforeAll {
+        $path = Join-Path $artifactRoot 'Configure-DNSClientPolicy/Configure-DNSClientPolicy.ps1'
+        Import-ArtifactFunctions $path
+    }
+    BeforeEach {
+        Mock Set-PolicyRegistryValue {}
+        Mock Remove-PolicyRegistryValue {}
+    }
+    It 'writes the ordered suffixes as machine policy, not adapter configuration' {
+        Set-DNSSuffixSearchPolicy -State Enabled -Suffixes @('corp.example.com', 'example.com')
+        Should -Invoke Set-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter {
+            $Scope -eq 'Computer' -and $RegistryKeyPath -eq 'Software\Policies\Microsoft\Windows NT\DNSClient' -and
+            $RegistryValue -eq 'SearchList' -and $RegistryType -eq 'String' -and
+            $RegistryData -ceq 'corp.example.com,example.com'
+        }
+    }
+    It 'rejects an enabled policy without suffixes' {
+        { Set-DNSSuffixSearchPolicy -State Enabled -Suffixes @() } | Should -Throw
+        Should -Invoke Set-PolicyRegistryValue -Times 0
+    }
+    It 'removes policy for <State>' -TestCases @(@{ State = 'Disabled' }, @{ State = 'NotConfigured' }) {
+        param($State)
+        Set-DNSSuffixSearchPolicy -State $State
+        Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter { $RegistryValue -eq 'SearchList' }
+    }
+}
+
+Describe 'DNS parameter defaults' {
+    BeforeAll {
+        $path = Join-Path $artifactRoot 'Configure-DNSClientPolicy/Configure-DNSClientPolicy.ps1'
+        Import-ArtifactFunctions $path
+        $script:_PRegEnc = [Text.Encoding]::Unicode
+        $originalSystemRoot = $env:SystemRoot
+    }
+    BeforeEach {
+        $sandbox = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item "$sandbox/PolicyDefinitions" -ItemType Directory -Force
+        Copy-Item "$originalSystemRoot/PolicyDefinitions/DnsClient.admx" "$sandbox/PolicyDefinitions"
+        $env:SystemRoot = $sandbox
+        $policyPath = Join-Path $sandbox 'System32/GroupPolicy/Machine/Registry.pol'
+    }
+    AfterEach { $env:SystemRoot = $originalSystemRoot }
+
+    It 'enables the list with <Label>' -TestCases @(
+        @{ Label = 'a comma-delimited string alone'; Arguments = @{ Suffixes = 'corp.example.com,example.com' } },
+        @{ Label = 'an ordered array alone'; Arguments = @{ Suffixes = @('corp.example.com', 'example.com') } },
+        @{ Label = 'explicit Enabled for compatibility'; Arguments = @{ SuffixSearchList = 'Enabled'; Suffixes = 'corp.example.com,example.com' } }
+    ) {
+        param($Label, $Arguments)
+        & $path @Arguments
+        $policyEntries = Read-PRegFile $policyPath
+        $entries = @($policyEntries | Where-Object Name -eq SearchList)
+        $entries.Count | Should -Be 1
+        $entries[0].Type | Should -Be 1
+        $entries[0].Key | Should -Be 'Software\Policies\Microsoft\Windows NT\DNSClient'
+        [Text.Encoding]::Unicode.GetString($entries[0].Data).TrimEnd([char]0) |
+            Should -BeExactly 'corp.example.com,example.com'
+    }
+    It 'preserves existing policy when both parameters are omitted' {
+        & $path -Suffixes 'corp.example.com'
+        $before = [Convert]::ToBase64String([IO.File]::ReadAllBytes($policyPath))
+        $gptPath = Join-Path $sandbox 'System32/GroupPolicy/gpt.ini'
+        $gptBefore = [IO.File]::ReadAllText($gptPath)
+        & $path
+        [Convert]::ToBase64String([IO.File]::ReadAllBytes($policyPath)) | Should -BeExactly $before
+        [IO.File]::ReadAllText($gptPath) | Should -BeExactly $gptBefore
+    }
+    It 'rejects <Label> without creating policy' -TestCases @(
+        @{ Label = 'explicit Enabled without suffixes'; Arguments = @{ SuffixSearchList = 'Enabled' } },
+        @{ Label = 'an empty array'; Arguments = @{ Suffixes = @() } },
+        @{ Label = 'a blank suffix'; Arguments = @{ Suffixes = ' ' } },
+        @{ Label = 'suffixes with Disabled'; Arguments = @{ SuffixSearchList = 'Disabled'; Suffixes = 'corp.example.com' } },
+        @{ Label = 'suffixes with NotConfigured'; Arguments = @{ SuffixSearchList = 'NotConfigured'; Suffixes = 'corp.example.com' } }
+    ) {
+        param($Label, $Arguments)
+        { & $path @Arguments } | Should -Throw
+        Test-Path $policyPath | Should -BeFalse
+        Test-Path (Join-Path $sandbox 'System32/GroupPolicy/gpt.ini') | Should -BeFalse
+    }
+}
+
+Describe 'Point and Print machine policy' {
+    BeforeAll {
+        $path = Join-Path $artifactRoot 'Configure-PointAndPrintPolicy/Configure-PointAndPrintPolicy.ps1'
+        Import-ArtifactFunctions $path
+    }
+    BeforeEach {
+        Mock Set-PolicyRegistryValue {}
+        Mock Remove-PolicyRegistryValue {}
+        Mock Clear-PolicyRegistryKeyValues {}
+    }
+    It 'writes semicolon-separated approved servers and retains secure prompts' {
+        Set-PointAndPrintServerPolicy -State Enabled -Servers @('print01.example.com', 'print02.example.com')
+        Should -Invoke Set-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter {
+            $Scope -eq 'Computer' -and $RegistryValue -eq 'ServerList' -and $RegistryType -eq 'String' -and
+            $RegistryData -eq 'print01.example.com;print02.example.com'
+        }
+        foreach ($valueName in @('NoWarningNoElevationOnInstall', 'UpdatePromptSettings', 'InForest')) {
+            Should -Invoke Set-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter {
+                $RegistryValue -eq $valueName -and $RegistryData -eq '0' -and $RegistryType -eq 'DWORD'
+            }
+        }
+        Should -Invoke Set-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter { $RegistryValue -eq 'TrustedServers' -and $RegistryData -eq '1' }
+    }
+    It 'writes package approved servers using server names as both value names and data' {
+        Set-PackagePrintServerPolicy -State Enabled -Servers 'print01.example.com;print02.example.com'
+        Should -Invoke Clear-PolicyRegistryKeyValues -Times 1 -Exactly -ParameterFilter { $RegistryKeyPath -like '*\ListofServers' }
+        foreach ($server in @('print01.example.com', 'print02.example.com')) {
+            Should -Invoke Set-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter {
+                $Scope -eq 'Computer' -and $RegistryKeyPath -eq 'Software\Policies\Microsoft\Windows NT\Printers\PackagePointAndPrint\ListofServers' -and
+                $RegistryValue -eq $server -and $RegistryData -eq $server -and $RegistryType -eq 'String'
+            }
+        }
+    }
+    It 'rejects unsafe or empty server lists: <Server>' -TestCases @(
+        @{ Server = '' }, @{ Server = '*.example.com' }, @{ Server = '\\print01.example.com\queue' },
+        @{ Server = 'print01.example.com:445' }, @{ Server = '192.0.2.1' }
+    ) {
+        param($Server)
+        { Set-PackagePrintServerPolicy -State Enabled -Servers @($Server) } | Should -Throw
+        Should -Invoke Set-PolicyRegistryValue -Times 0
+        Should -Invoke Clear-PolicyRegistryKeyValues -Times 0
+    }
+    It 'distinguishes disabled from not configured for binary policies' {
+        Set-PrintPolicyValue -Key Example -Name Example -State Disabled
+        Should -Invoke Set-PolicyRegistryValue -Times 1 -Exactly -ParameterFilter { $RegistryData -eq '0' }
+        Set-PrintPolicyValue -Key Example -Name Example -State NotConfigured
+        Should -Invoke Remove-PolicyRegistryValue -Times 1 -Exactly
+    }
+}
+
+Describe 'Policy package execution: <Name>' -ForEach @(
+    @{ Name = 'Configure-DNSClientPolicy'; Arguments = @{ SuffixSearchList = 'Enabled'; Suffixes = 'corp.example.com,example.com' } },
+    @{ Name = 'Configure-PointAndPrintPolicy'; Arguments = @{
+        PointAndPrintRestrictions = 'Enabled'; ApprovedServers = 'print01.example.com;print02.example.com'
+        PackageApprovedServers = 'Enabled'; PackageServers = 'print01.example.com;print02.example.com'
+        RestrictDriverInstallationToAdministrators = 'Enabled'; PackagePointAndPrintOnly = 'Enabled'
+        PrintDriverIsolation = 'Enabled'; ApplicationDriverIsolation = 'Enabled'
+    } }
+) {
+    BeforeAll {
+        $path = Join-Path $artifactRoot "$Name/$Name.ps1"
+        Import-ArtifactFunctions $path
+        $script:_PRegEnc = [Text.Encoding]::Unicode
+        $originalSystemRoot = $env:SystemRoot
+    }
+    BeforeEach {
+        $sandbox = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $null = New-Item "$sandbox/PolicyDefinitions" -ItemType Directory -Force
+        Copy-Item "$originalSystemRoot/PolicyDefinitions/DnsClient.admx","$originalSystemRoot/PolicyDefinitions/Printing.admx" "$sandbox/PolicyDefinitions"
+        $env:SystemRoot = $sandbox
+        $policyPath = Join-Path $sandbox 'System32/GroupPolicy/Machine/Registry.pol'
+    }
+    AfterEach { $env:SystemRoot = $originalSystemRoot }
+
+    It 'parses and contains only ASCII' {
+        $parseErrors = $null
+        $null = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$parseErrors)
+        $parseErrors | Should -BeNullOrEmpty
+        @(Get-Content $path | Where-Object { $_ -match '[^\x00-\x7E]' }).Count | Should -Be 0
+    }
+    It 'does not create policy when all settings are omitted' {
+        & $path
+        Test-Path $policyPath | Should -BeFalse
+    }
+    It 'stages machine policy and registers the Registry CSE without running gpupdate' {
+        & $path @Arguments
+        $entries = Read-PRegFile $policyPath
+        $entries.Count | Should -BeGreaterThan 0
+        Get-Content "$sandbox/System32/GroupPolicy/gpt.ini" -Raw | Should -Match 'gPCMachineExtensionNames=.*35378EAC'
+        Test-Path "$sandbox/System32/GroupPolicy/User/Registry.pol" | Should -BeFalse
+        $syntax = [Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$null)
+        @($syntax.FindAll({ param($node)
+            $node -is [Management.Automation.Language.CommandAst] -and $node.GetCommandName() -match '(^|[\\/])gpupdate(?:\.exe)?$'
+        }, $true)).Count | Should -Be 0
+    }
+    It 'replaces and removes policy without leaving stale entries or changing unrelated policy' {
+        & $path @Arguments
+        $entries = Read-PRegFile $policyPath
+        Set-PRegEntry -Entries $entries -Key 'Software\Policies\Unrelated' -Name Preserve -Type 4 -Data ([BitConverter]::GetBytes([uint32]42))
+        Write-PRegFile -Path $policyPath -Entries $entries
+        if ($Name -eq 'Configure-DNSClientPolicy') {
+            & $path -SuffixSearchList NotConfigured
+            $entries = Read-PRegFile $policyPath
+            @($entries | Where-Object Name -eq SearchList).Count | Should -Be 0
+            & $path -SuffixSearchList Enabled -Suffixes 'new.example.com'
+            $entries = Read-PRegFile $policyPath
+            @($entries | Where-Object Name -eq '**Del.SearchList').Count | Should -Be 0
+        }
+        else {
+            & $path -PackageApprovedServers Enabled -PackageServers 'newprint.example.com'
+            $entries = Read-PRegFile $policyPath
+            @($entries | Where-Object Name -eq 'print01.example.com').Count | Should -Be 0
+            & $path -PointAndPrintRestrictions NotConfigured -PackageApprovedServers NotConfigured
+            $entries = Read-PRegFile $policyPath
+            @($entries | Where-Object Name -in @('Restricted', 'ServerList', 'newprint.example.com')).Count | Should -Be 0
+        }
+        $entries = Read-PRegFile $policyPath
+        @($entries | Where-Object { $_.Key -eq 'Software\Policies\Unrelated' -and $_.Name -eq 'Preserve' }).Count | Should -Be 1
+    }
+    It 'fails rather than discarding malformed pre-existing policy' {
+        $null = New-Item (Split-Path $policyPath) -ItemType Directory -Force
+        [IO.File]::WriteAllText($policyPath, 'invalid existing policy')
+        { & $path @Arguments } | Should -Throw
+        [IO.File]::ReadAllText($policyPath) | Should -BeExactly 'invalid existing policy'
+    }
+}
+
+BeforeDiscovery {
+    $policyScripts = @(Get-ChildItem (Join-Path (Split-Path -Parent $PSScriptRoot) 'customer-examples/artifacts/Configure-*Policy/*.ps1') -File |
+        ForEach-Object { @{ Name = $_.Directory.Name; Path = $_.FullName } })
+}
+
+Describe 'Policy artifact help: <Name>' -ForEach $policyScripts {
+    BeforeAll {
+        $parseErrors = $null
+        $syntax = [Management.Automation.Language.Parser]::ParseFile($Path, [ref]$null, [ref]$parseErrors)
+        $commentHelp = $syntax.GetHelpContent()
+        $publicParameters = @($syntax.ParamBlock.Parameters | Where-Object {
+            $_.Attributes.Extent.Text -notmatch 'DontShow\s*=\s*\$true'
+        })
+    }
+    It 'parses and uses ASCII-only PowerShell content' {
+        $parseErrors | Should -BeNullOrEmpty
+        @(Get-Content -LiteralPath $Path | Where-Object { $_ -match '[^\x00-\x7E]' }).Count | Should -Be 0
+    }
+    It 'provides an overview, operational notes, examples and official references' {
+        $commentHelp.Synopsis | Should -Not -BeNullOrEmpty
+        $commentHelp.Description | Should -Not -BeNullOrEmpty
+        $commentHelp.Notes | Should -Not -BeNullOrEmpty
+        @($commentHelp.Examples).Count | Should -BeGreaterThan 0
+        ($commentHelp.Links -join ' ') | Should -Match 'https://(learn\.microsoft\.com|support\.microsoft\.com|chromeenterprise\.google|github\.com/(Azure|microsoft)/)'
+    }
+    It 'documents every public parameter in comment-based metadata' {
+        foreach ($parameter in $publicParameters) {
+            $parameterName = $parameter.Name.VariablePath.UserPath
+            $commentHelp.Parameters[$parameterName.ToUpperInvariant()] | Should -Not -BeNullOrEmpty -Because "$Name exposes $parameterName"
+        }
+    }
+    It 'keeps notes concise and links the packaged reference documentation' {
+        @($commentHelp.Notes -split '\r?\n' | Where-Object { $_.Trim() }).Count | Should -BeLessOrEqual 12
+        $commentHelp.Notes | Should -Match 'README\.md'
+        $commentHelp.Links | Should -Contain 'README.md'
+        Join-Path (Split-Path -Parent $Path) 'README.md' | Should -Exist
+    }
+    It 'exposes the parameter descriptions through Get-Help without executing the artifact' {
+        $rendered = Get-Help -Name $Path -Full
+        foreach ($parameter in $publicParameters) {
+            $parameterName = $parameter.Name.VariablePath.UserPath
+            $description = @($rendered.parameters.parameter | Where-Object name -eq $parameterName).description.Text -join ' '
+            $description | Should -Not -BeNullOrEmpty -Because "$Name help must explain $parameterName"
+        }
     }
 }

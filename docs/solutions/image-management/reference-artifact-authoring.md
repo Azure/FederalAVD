@@ -78,7 +78,8 @@ Keep the help with the script so it travels with the customer package.
    implementation match a preferred description; document the actual contract and
    raise discrepancies separately.
 
-Check help coverage with `Invoke-Pester -Path tests/Artifacts.PolicyHelp.Tests.ps1`.
+Check help coverage with the policy artifact help tests in
+`tests/Artifacts.ConfigurePolicy.Tests.ps1`.
 
 ### Policy parameter values
 
