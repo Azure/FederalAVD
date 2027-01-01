@@ -32,6 +32,9 @@ deployment removes during cleanup.
 
 **Portal baseline and Bicep minimal defaults:** The Portal form defaults to HSM-backed disk double encryption and backup and collects the inputs those settings need. Direct Bicep uses minimal defaults (`PlatformManaged`, `recoveryServices: false`) to reduce required parameters; download and reuse Portal-generated parameters to keep those selections in code. The form also defaults new Profile Azure Files to Premium/Provisioned v2; direct Bicep defaults to Standard/Legacy.
 
+For standard pools, plan scheduled power management with an AVD scaling plan. Review
+[scaling-plan operation](operate.md#scaling-plans) before enabling it.
+
 ## FSLogix SKU availability in the Portal
 
 Both the standard and automated host-pool Portal forms use the same Azure Files SKU availability
