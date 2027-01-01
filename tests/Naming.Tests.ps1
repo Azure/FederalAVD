@@ -518,7 +518,7 @@ Describe 'Shared naming and module metadata contracts' {
         $actual.workload | Should -Be $policy.defaults.workload
         $purposes = @([regex]::Matches($source, "(?m)^\s*(?:@\{\s*)?Purpose = '([^']+)'") |
             ForEach-Object { $_.Groups[1].Value })
-        $publisherOnlyPurposes = @('m365-route-table-updater')
+        $publisherOnlyPurposes = @('m365-route-table-updater', 'avd-hybrid')
         $expected = @($policy.templateSpecs.PSObject.Properties.Value) +
             @($policy.identifiers.imageManagement, ($policy.resources.alertsAutomation.purpose -join '-'), 'image-validation') +
             $publisherOnlyPurposes

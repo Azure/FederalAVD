@@ -1,0 +1,102 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "hostPoolMode": {
+      "value": "Create"
+    },
+    "location": {
+      "value": "eastus2"
+    },
+    "identifier": {
+      "value": "hybrid"
+    },
+    "namingConvention": {
+      "value": {}
+    },
+    "controlPlaneResourceGroupName": {
+      "value": ""
+    },
+    "createControlPlaneResourceGroup": {
+      "value": true
+    },
+    "hostPoolType": {
+      "value": "Pooled BreadthFirst"
+    },
+    "maxSessionLimit": {
+      "value": 10
+    },
+    "validationEnvironment": {
+      "value": false
+    },
+    "customRdpProperty": {
+      "value": ""
+    },
+    "preferredAppGroupType": {
+      "value": "Desktop"
+    },
+    "applicationGroupFriendlyName": {
+      "value": "AVD Hybrid Desktop"
+    },
+    "appGroupSecurityGroups": {
+      "value": []
+    },
+    "workspaceMode": {
+      "value": "Create"
+    },
+    "existingFeedWorkspaceResourceId": {
+      "value": ""
+    },
+    "workspaceFriendlyName": {
+      "value": "AVD Hybrid Workspace"
+    },
+    "workspaceResourceGroupName": {
+      "value": ""
+    },
+    "registrationTokenOperation": {
+      "value": "None"
+    },
+    "registrationTokenExpirationHours": {
+      "value": 24
+    },
+    "hostPoolPublicNetworkAccess": {
+      "value": "Enabled"
+    },
+    "deployHostPoolPrivateEndpoint": {
+      "value": false
+    },
+    "hostPoolPrivateEndpointSubnetResourceId": {
+      "value": ""
+    },
+    "avdPrivateDnsZoneResourceId": {
+      "value": ""
+    },
+    "existingLogAnalyticsWorkspaceResourceId": {
+      "value": ""
+    },
+    "existingHostPoolResourceId": {
+      "value": ""
+    },
+    "assignArcResourceGroupReaderRole": {
+      "value": true
+    },
+    "arcSubscriptionId": {
+      "value": "<subscription-id>"
+    },
+    "allowCrossSubscriptionArcResourceGroup": {
+      "value": false
+    },
+    "arcResourceGroupName": {
+      "value": "rg-avd-arc-hosts-eus2"
+    },
+    "arcMachineNames": {
+      "value": []
+    },
+    "forceUpdateTag": {
+      "value": ""
+    },
+    "tags": {
+      "value": {}
+    }
+  }
+}
