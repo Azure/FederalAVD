@@ -5,6 +5,8 @@
 
 Choose the identity, storage, container, and sharding combination for your session hosts. Review [naming conventions](../reference/naming-convention.md) and the [FSLogix Storage plan](../add-ons/fslogix-storage/plan.md) for storage naming and Azure NetApp Files.
 
+For detailed implementation and credential boundaries, see [FSLogix storage design](fslogix-storage-design.md).
+
 ## FSLogix Profile Storage
 
 This solution deploys and fully configures FSLogix profile storage, making it ready for immediate use post-deployment. Azure Files and Azure NetApp Files are the supported SMB storage services. The storage configuration varies based on your selected identity solution.
@@ -45,7 +47,7 @@ With `None`, selecting groups restricts the single account pair to those groups;
 
 ### Object Specific Settings and Session-Host Identity
 
-Object Specific Settings need traditional AD group SIDs on a domain-joined or hybrid-Entra joined host ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)). FederalAVD's Entra Kerberos options use Entra-only joined hosts, even for hybrid users, so they can't use `ShardOSS`. Host-pool, additional-host, replacement and policy deployments reject OSS for those options instead of switching to permission sharding. The standalone storage add-on can provision OSS shards for separately managed hybrid-Entra joined hosts; see the [external-host storage workflow](../add-ons/fslogix-storage/identity.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss). Design detail: [Object Specific Settings and session-host identity](../plan/architecture.md#object-specific-settings-and-session-host-identity).
+Object Specific Settings need traditional AD group SIDs on a domain-joined or hybrid-Entra joined host ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)). FederalAVD's Entra Kerberos options use Entra-only joined hosts, even for hybrid users, so they can't use `ShardOSS`. Host-pool, additional-host, replacement and policy deployments reject OSS for those options instead of switching to permission sharding. The standalone storage add-on can provision OSS shards for separately managed hybrid-Entra joined hosts; see the [external-host storage workflow](../add-ons/fslogix-storage/identity.md#external-citrix-or-vdi-hosts-with-entra-kerberos-and-oss). Design detail: [Object Specific Settings and session-host identity](fslogix-storage-design.md#object-specific-settings-and-session-host-identity).
 
 ### Container Types
 
@@ -92,7 +94,7 @@ Put each user in exactly one group. List the groups in `fslogixUserGroups` in sh
 
 † FederalAVD joins Entra Kerberos session hosts to Microsoft Entra ID only. Microsoft states that Object Specific Settings need traditional AD SIDs and work with hybrid identities only on hybrid Entra joined VMs ([FSLogix FAQ](https://learn.microsoft.com/en-us/fslogix/overview-faq#can-i-use-object-specific-settings-with-microsoft-entra-id-cloud-only-identities-or-microsoft-entra-joined-virtual-machines-and-hybrid-identities)).
 
-Cloud Cache writes to every location it lists, so permission shards would become copies of one profile. See [Cloud Cache and sharding](../plan/architecture.md#cloud-cache-and-sharding).
+Cloud Cache writes to every location it lists, so permission shards would become copies of one profile. See [Cloud Cache and sharding](fslogix-storage-design.md#cloud-cache-and-sharding).
 Cloud Cache setup and trade-offs: [FSLogix Cloud Cache](#fslogix-cloud-cache).
 
 The optional Graph identity automates storage application updates and consent; it does not provide

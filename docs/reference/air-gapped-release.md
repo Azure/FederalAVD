@@ -94,3 +94,32 @@ These are optional and are not included in the prerequisite publisher:
 
 Bundled policy templates already travel with repository source releases. Do not duplicate
 target-cloud application or agent distribution merely to increase the transfer ZIP.
+
+## Air-gapped release staging
+
+Code-only GitLab mirrors carry committed repository files, not GitHub release assets. Approved
+unchanged VC++ and WebRTC snapshots are staged automatically from shared artifacts, with a
+[separate inventory and 25 MiB per-file budget](../solutions/image-management/reference-artifact-authoring.md#bundled-teams-prerequisites).
+Customer files override snapshots; connected downloads may refresh the staging copy. The optional
+[prerequisite release publisher](#air-gapped-prerequisite-release-publisher)
+collects complete offline WebView2, VC++, WebRTC, and WinGet installers into an inventoried transfer
+envelope attached to an existing release; separately download and transfer it through the approved
+low-to-high process when needed. The
+[release mirror staging guide](../plan/air-gapped-clouds.md#release-mirror-staging) distinguishes included
+repository payloads from prerequisites that must still be obtained separately. Mirroring source
+does not download missing vendor packages or establish redistribution rights or target-cloud support.
+The publisher reuses the standalone WinGet builder and requires its App Installer bundle, matching
+dependency archive and metadata, and offline license with verified inventory hashes. UWP application
+payloads remain separate. Teams prerequisites retain the loose filenames consumed by existing
+deployments. Existing-release publication is manually triggered and approval-gated; large ZIPs are split for release
+transport and verified by the matching joiner. A separately configured release-asset mirror must
+synchronize after publication completes; it is not implied by a Git repository mirror.
+The linked guide owns offline staging and target-cloud validation requirements.
+Teams attempts to service installed prerequisites during image builds. WebRTC remains optional
+unless required for supported endpoints. See the
+[runtime contract](../solutions/image-build/reference.md#requireteamswebrtc) for staging and failure behavior.
+The UWP runtime defaults to upgrading existing image-provisioned apps; adding missing apps
+requires an explicit `-InstallMissing` opt-in. This does not implement per-user update selection.
+Package availability does not prove classified-cloud service support or offline application UX.
+
+**Next:** [Air-gapped clouds](../plan/air-gapped-clouds.md).

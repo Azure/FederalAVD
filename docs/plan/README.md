@@ -13,6 +13,8 @@ your environment before deploying.
 - [Multi-subscription deployments](multi-subscription.md): plan resource placement and permissions.
 - [FSLogix architecture](fslogix-architecture.md): select storage, containers, and sharding.
 - [Resiliency configuration](resiliency-configuration.md): configure zone, storage, and regional resilience.
+- [Credentials and Key Vaults](credentials.md): review deployment credential boundaries.
+- [FSLogix storage design](fslogix-storage-design.md): review implementation details.
 - [Encryption keys](security-keys.md): review customer-managed key parameters.
 - [Entra Kerberos cloud-only](entra-kerberos-cloud-only.md): plan identity-based access for cloud-only users.
 - [Entra Kerberos hybrid](entra-kerberos-hybrid.md): plan identity-based access for hybrid users.
