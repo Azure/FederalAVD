@@ -245,7 +245,16 @@ their Server feature names and release-specific V-IDs. See the Server STIG scope
 | V-288475 | MEDIUM | Disables all Wi-Fi Direct adapters, including hidden adapters |
 | V-268317 | — | Removes Microsoft Copilot (provisioned and user AppX packages) |
 | V-253359 | MEDIUM | Removes "Run as different user" from context menus |
-| V-253340/41/42 | MEDIUM | Restricts Application, Security, and System event log access |
+| V-253340/41/42 | MEDIUM | Reports Application, Security, and System log file ACLs for review |
+
+For these three Windows 11 findings, DISA specifies principals and permissions rather than one
+required SDDL. The artifact logs each configured file path and file SDDL, and warns about allow
+entries for Everyone, Users, Authenticated Users, and Interactive Users. Missing or unreadable
+ACLs also produce warnings; the build continues. This is a screening aid, not an effective-access
+or compliance assessment: review all entries, inherited permissions, and user/group memberships.
+This supplemental check does not change the file ACL or set or remove event log `CustomSD` values.
+Values already on the base image or deployed hosts require separate review; imported GPOs can
+also configure event log access.
 
 ### Windows Server STIG scope
 
@@ -269,8 +278,7 @@ These checks are distinct from the Windows 11 Wi-Fi Direct adapter finding.
 
 The following manual checks still need separate handling or deployment evidence:
 
-- Event log findings inspect the ACLs on the `.evtx` files. The client `CustomSD` registry action
-  is not claimed as satisfying these Server findings.
+- Event log findings inspect the ACLs on the `.evtx` files and require separate review.
 - Volume format, certificate-installation-file cleanup, antivirus/IDPS, patch timeliness,
   approved DoW certificate stores, account governance, LAPS, and legal notice values require
   runtime validation or organization-specific inputs and evidence.
