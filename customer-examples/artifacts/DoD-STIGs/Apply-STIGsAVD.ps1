@@ -547,6 +547,26 @@ Function New-Log {
     Add-Content $script:Log "Date`t`t`tCategory`t`tDetails"
 }
 
+Function Get-OptionalRegistryValue {
+    param (
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Name
+    )
+
+    Try {
+        $properties = Get-ItemProperty -LiteralPath $Path -ErrorAction Stop
+    }
+    Catch [System.Management.Automation.ItemNotFoundException] {
+        return $null
+    }
+
+    $property = $properties.PSObject.Properties[$Name]
+    If ($null -ne $property) {
+        return ,$property.Value
+    }
+    return $null
+}
+
 Function Set-RegistryValue {
     [CmdletBinding()]
     param (
@@ -651,6 +671,55 @@ Function Write-Log {
         'Error' { Write-Error $Content -ErrorAction Continue }
         'Warning' { Write-Warning $Content }
     }
+}
+
+Function Write-EventLogFileAclReport {
+    param (
+        [Parameter(Mandatory = $true)][string]$LogName,
+        [Parameter(Mandatory = $true)][string]$StigId
+    )
+
+    Try {
+        $eventLog = Get-WinEvent -ListLog $LogName -ErrorAction Stop
+        If ([string]::IsNullOrWhiteSpace($eventLog.LogFilePath)) {
+            throw "The $LogName event log has no configured file path."
+        }
+        $filePath = [Environment]::ExpandEnvironmentVariables($eventLog.LogFilePath)
+        $acl = Get-Acl -LiteralPath $filePath -ErrorAction Stop
+        $sections = [System.Security.AccessControl.AccessControlSections]::Access -bor
+            [System.Security.AccessControl.AccessControlSections]::Owner -bor
+            [System.Security.AccessControl.AccessControlSections]::Group
+        $sddl = $acl.GetSecurityDescriptorSddlForm($sections)
+        $descriptor = [System.Security.AccessControl.RawSecurityDescriptor]::new($acl.GetSecurityDescriptorBinaryForm(), 0)
+        $rules = $acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])
+    }
+    Catch {
+        Write-Log -Category Warning -Message "${StigId}: Unable to inspect the $LogName event log file ACL: $($_.Exception.Message). Manual review required."
+        return
+    }
+
+    Write-Log -Message "${StigId}: $LogName event log file: $filePath"
+    Write-Log -Message "${StigId}: $LogName event log file SDDL: $sddl"
+    If ($null -eq $descriptor.DiscretionaryAcl) {
+        Write-Log -Category Warning -Message "${StigId}: $LogName event log file has no DACL. Manual review required."
+    }
+
+    $broadPrincipals = @{
+        'S-1-1-0'      = 'Everyone'
+        'S-1-5-4'      = 'Interactive Users'
+        'S-1-5-11'     = 'Authenticated Users'
+        'S-1-5-32-545' = 'Users'
+    }
+    $flaggedRules = @($rules | Where-Object {
+            $_.AccessControlType -eq 'Allow' -and
+            $broadPrincipals.ContainsKey($_.IdentityReference.Value)
+        })
+    foreach ($rule in $flaggedRules) {
+        $sid = $rule.IdentityReference.Value
+        Write-Log -Category Warning -Message "${StigId}: $LogName file ACL allows $($broadPrincipals[$sid]) ($sid): $($rule.FileSystemRights); inherited=$($rule.IsInherited). Manual review required."
+    }
+    Write-Log -Message "${StigId}: $LogName file ACL contains $($flaggedRules.Count) allow entries for the four screened principals."
+    Write-Log -Category Warning -Message "${StigId}: $LogName file ACL screening is not an effective-access or STIG compliance check; review all entries and applicable user/group memberships."
 }
 #endregion
 
@@ -763,8 +832,8 @@ Try {
 
     # Capture any pre-existing Edge/Chrome proxy config before the STIG GPO import below
     # overwrites it, so it can be restored afterward instead of unconditionally deleted.
-    $Script:PreExistingEdgeProxySettings = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'ProxySettings' -ErrorAction SilentlyContinue
-    $Script:PreExistingChromeProxySettings = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Policies\Google\Chrome' -Name 'ProxySettings' -ErrorAction SilentlyContinue
+    $Script:PreExistingEdgeProxySettings = Get-OptionalRegistryValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'ProxySettings'
+    $Script:PreExistingChromeProxySettings = Get-OptionalRegistryValue -Path 'HKLM:\SOFTWARE\Policies\Google\Chrome' -Name 'ProxySettings'
 
     ForEach ($gpoFolder in $GPOFolders) {
         $isOperatingSystemGpo = @($operatingSystemStigFolders | Where-Object {
@@ -1073,13 +1142,7 @@ Try {
         Set-RegistryValue -Name SuppressionPolicy -Path 'HKLM:\SOFTWARE\Classes\exefile\shell\runasuser' -PropertyType DWORD -Value 4096
         Set-RegistryValue -Name SuppressionPolicy -Path 'HKLM:\SOFTWARE\Classes\mscfile\shell\runasuser' -PropertyType DWORD -Value 4096
 
-        # V-253340 / V-253341 / V-253342 - Event log permissions
-        # Restrict Application, Security, and System event log access so non-privileged accounts
-        # cannot read the logs.  The CustomSD registry value is read by the EventLog service on
-        # startup and overrides the on-disk ACL.  SDDL grants: SYSTEM Full, Administrators Full,
-        # Server Operators Read/Write, Interactive Users Read, Service Users Read, Batch Read,
-        # Write-Restricted Read, Event Log Readers (S-1-5-32-573) Read - no BUILTIN\Users entry.
-        $eventLogSddl = 'O:BAG:SYD:(A;;0xf0007;;;SY)(A;;0x7;;;BA)(A;;0x7;;;SO)(A;;0x3;;;IU)(A;;0x3;;;SU)(A;;0x3;;;S-1-5-3)(A;;0x3;;;S-1-5-33)(A;;0x1;;;S-1-5-32-573)'
+        # V-253340 / V-253341 / V-253342 require review of event log file ACLs.
         $eventLogMap = @{
             'Application' = 'V-253340'
             'Security'    = 'V-253341'
@@ -1087,11 +1150,7 @@ Try {
         }
         foreach ($log in $eventLogMap.Keys) {
             $stig = $eventLogMap[$log]
-            Write-Log -Message "${stig}: Setting $log event log CustomSD to restrict non-privileged access."
-            Set-RegistryValue -Name 'CustomSD' `
-                -Path "HKLM:\SYSTEM\CurrentControlSet\Services\EventLog\$log" `
-                -PropertyType String `
-                -Value $eventLogSddl
+            Write-EventLogFileAclReport -LogName $log -StigId $stig
         }
     }
     Else {
