@@ -81,9 +81,31 @@
     which differs from this artifact's 1-month default. Existing downloaded calendar
     content is not cleaned up by these preferences; see Microsoft's resync guidance.
 
+.PARAMETER OutlookAlwaysEnabledAddins
+    Classic Outlook 'List of managed add-ins' (L_ListOfManagedAddins), User policy.
+    Optional array of exact COM add-in ProgIDs. Each supplied ProgID is written as
+    REG_SZ '1' (always enabled), and policyon is written as REG_DWORD 1. Omitted
+    or empty preserves the list. Other entries are preserved; omission on a later
+    run does not remove a previously configured ProgID. This does not install an
+    add-in or guarantee it can load; crashes and load failures require correction.
+    This setting does not configure 'Block all unmanaged add-ins'.
+
+.PARAMETER SkypePasswordStorage
+    Skype for Business 'Allow storage of user passwords' (L_PolicySavePassword),
+    Computer policy. Unchanged (default) does not modify it; Enabled writes
+    savepassword=1, Disabled writes 0, and NotConfigured removes the local value.
+    Server in-band provisioning can override Computer policy. This is not a Teams
+    setting and does not control Windows credential storage generally.
+
 .EXAMPLE
     .\Configure-Office365.ps1 -EmailCacheTime '3 months' -CalendarWindowMonths 3
     Disable Click-to-Run automatic updates and stage three-month mail/calendar windows.
+.EXAMPLE
+    .\Configure-Office365.ps1 -OutlookAlwaysEnabledAddins @('Vendor.ProductAddin')
+    Set the named classic Outlook COM add-in to always enabled in User policy.
+.EXAMPLE
+    .\Configure-Office365.ps1 -SkypePasswordStorage Disabled
+    Prevent Skype for Business from storing passwords, subject to server provisioning.
 .EXAMPLE
     .\Configure-Office365.ps1 -AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged
     Preserve configurable values while still applying the artifact's fixed Office policies.
@@ -114,6 +136,10 @@
     https://support.microsoft.com/help/3115009
 .LINK
     https://learn.microsoft.com/en-us/troubleshoot/outlook/performance/performance-issues-if-too-many-items-or-folders
+.LINK
+    https://learn.microsoft.com/en-us/office/vba/outlook/concepts/getting-started/support-for-keeping-add-ins-enabled
+.LINK
+    https://learn.microsoft.com/en-us/skypeforbusiness/deploy/deploy-clients/configure-client-bootstrapping-policies
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param (
@@ -128,7 +154,12 @@ param (
     [string]$CalendarWindowScope = 'PrimaryCalendar',
 
     [ValidateSet(1, 3, 6, 12)]
-    [int]$CalendarWindowMonths = 1
+    [int]$CalendarWindowMonths = 1,
+
+    [string[]]$OutlookAlwaysEnabledAddins = @(),
+
+    [ValidateSet('Enabled', 'Disabled', 'Unchanged', 'NotConfigured')]
+    [string]$SkypePasswordStorage = 'Unchanged'
 )
 
 
@@ -891,6 +922,16 @@ function Copy-AdministrativeTemplates {
 if ($PSBoundParameters.ContainsKey('CalendarWindowMonths') -and $CalendarWindowScope -notin @('PrimaryCalendar', 'AllCalendars')) {
     throw 'CalendarWindowMonths requires CalendarWindowScope PrimaryCalendar or AllCalendars.'
 }
+$addinNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($addin in $OutlookAlwaysEnabledAddins) {
+    if ([string]::IsNullOrWhiteSpace($addin) -or $addin -ne $addin.Trim() -or
+        $addin -match '[\\\x00-\x1f]' -or $addin.StartsWith('**') -or $addin -ieq 'policyon') {
+        throw 'OutlookAlwaysEnabledAddins requires nonempty ProgIDs without surrounding whitespace or registry separators; policyon and ** names are reserved.'
+    }
+    if (-not $addinNames.Add($addin)) {
+        throw "OutlookAlwaysEnabledAddins contains a duplicate ProgID: '$addin'."
+    }
+}
 if (-not $PSCmdlet.ShouldProcess('Local Office policy, administrative templates, and Default User preferences', 'Apply Office image configuration')) {
     return
 }
@@ -906,6 +947,9 @@ Write-Log -category Info -message "Starting '$PSCommandPath'."
 Write-Log -category Info -message "Running Script to Configure Microsoft Office 365 Policies and registry settings."
 
 $requiredTemplates = @('office16.admx', 'outlk16.admx', 'en-us/office16.adml', 'en-us/outlk16.adml')
+if ($SkypePasswordStorage -ne 'Unchanged') {
+    $requiredTemplates += @('lync16.admx', 'en-us/lync16.adml')
+}
 foreach ($template in $requiredTemplates) {
     if (-not (Test-Path -LiteralPath (Join-Path $PSScriptRoot "AdminTemplates/$template"))) {
         throw "Missing required staged template: $template"
@@ -963,6 +1007,16 @@ If ($EmailCacheTime -eq 'All') { $SyncWindowSetting = 0; $SyncWindowSettingDays 
     If ($null -ne $SyncWindowSettingDays) {
         Set-PolicyRegistryValue -Scope User -RegistryKeyPath 'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode' -RegistryValue 'SyncWindowSettingDays' -RegistryType DWORD -RegistryData $SyncWindowSettingDays
     }
+    if ($OutlookAlwaysEnabledAddins.Count -gt 0) {
+        # Outlook List of managed add-ins: user policy, REG_SZ 1 means always enabled.
+        # https://learn.microsoft.com/en-us/office/troubleshoot/office-suite-issues/office-add-in-not-loaded
+        $addinKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList'
+        Write-Log -Message "Configuring $($OutlookAlwaysEnabledAddins.Count) always-enabled Outlook COM add-in(s)."
+        Set-PolicyRegistryValue -Scope User -RegistryKeyPath $addinKey -RegistryValue 'policyon' -RegistryType DWORD -RegistryData 1
+        foreach ($addin in $OutlookAlwaysEnabledAddins) {
+            Set-PolicyRegistryValue -Scope User -RegistryKeyPath $addinKey -RegistryValue $addin -RegistryType String -RegistryData '1'
+        }
+    }
     # --- Computer scope policies via Group Policy ---
     Write-Log -Message "Configuring Office 365 Computer scope policies via Group Policy."
     $RegistryKeyPath = 'SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate'
@@ -973,6 +1027,15 @@ If ($EmailCacheTime -eq 'All') { $SyncWindowSetting = 0; $SyncWindowSettingDays 
     }
     elseif ($AutomaticUpdates -eq 'NotConfigured') {
         Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $RegistryKeyPath -RegistryValue 'EnableAutomaticUpdates'
+    }
+    # lync16.admx: Allow storage of user passwords; server provisioning has priority.
+    # https://learn.microsoft.com/en-us/skypeforbusiness/deploy/deploy-clients/configure-client-bootstrapping-policies
+    $skypeKey = 'SOFTWARE\Policies\Microsoft\Office\16.0\Lync'
+    if ($SkypePasswordStorage -in @('Enabled', 'Disabled')) {
+        Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $skypeKey -RegistryValue 'savepassword' -RegistryType DWord -RegistryData ([int]($SkypePasswordStorage -eq 'Enabled'))
+    }
+    elseif ($SkypePasswordStorage -eq 'NotConfigured') {
+        Remove-PolicyRegistryValue -Scope Computer -RegistryKeyPath $skypeKey -RegistryValue 'savepassword'
     }
     Invoke-PolicyUpdate
 }

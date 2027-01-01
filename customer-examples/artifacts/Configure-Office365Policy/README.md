@@ -19,6 +19,8 @@ architecture/channel selection and FSLogix configuration remain separate prerequ
 | `EmailCacheTime` | `1 month` | `3 days`, `1 week`, `2 weeks`, `1 month`, `3 months`, `6 months`, `12 months`, `24 months`, `36 months`, `60 months`, `All`, `Unchanged`, `NotConfigured`. |
 | `CalendarWindowScope` | `PrimaryCalendar` | `Disabled` writes 0, `PrimaryCalendar` writes 1, `AllCalendars` writes 2; `Unchanged` preserves both calendar preferences; `NotConfigured` removes both from Default User. |
 | `CalendarWindowMonths` | `1` | Integer: `1`, `3`, `6`, `12`. Written only for active `PrimaryCalendar` or `AllCalendars` scope. |
+| `OutlookAlwaysEnabledAddins` | Empty | Exact classic Outlook COM add-in ProgIDs to set to **always enabled** in User policy. Omitted or empty leaves the list unchanged. |
+| `SkypePasswordStorage` | `Unchanged` | Skype for Business Computer policy: `Enabled` permits password storage, `Disabled` prevents it, and `NotConfigured` removes the local value. |
 
 `Unchanged` means no write, not removal. `NotConfigured` removes managed values, not other
 management or installation configuration. Removing the update policy is not an explicit enable.
@@ -36,6 +38,44 @@ the artifact deliberately selects the AVD example's active one-month primary-cal
 Calendar preferences seed new Windows profiles only. Existing users and FSLogix profiles are
 not updated by these Default User writes or removals. Email policy targets classic Outlook,
 not new Outlook for Windows.
+
+### Always-enable Outlook COM add-ins
+
+Use `OutlookAlwaysEnabledAddins` for required, installed COM add-ins in classic Outlook.
+The bundled Outlook ADMX calls this User policy **List of managed add-ins**; `1` means
+always enabled. This artifact adds or updates the named entries and preserves other entries
+already in local User Registry.pol. A later run that omits a ProgID does not remove it.
+Manage removal through the owning Group Policy process; do not assume an empty array resets it.
+
+Find each exact ProgID on a machine where the add-in is installed, under
+`HKCU\SOFTWARE\Microsoft\Office\Outlook\Addins` or
+`HKLM\SOFTWARE\Microsoft\Office\Outlook\Addins`. Check the 32-bit registry view if
+appropriate. Use the actual subkey name, not the friendly display name.
+
+The policy applies to users through local User Registry.pol, not a machine-scoped Office
+policy or Default User preference. Domain or MDM policy can override local policy. This
+setting does not install an add-in, change **Block all unmanaged add-ins**, guarantee
+successful loading, or suppress every warning. Microsoft notes that Outlook may still
+disable an add-in that crashes or fails to load. A slow add-in can continue to degrade
+performance. Test with the target Outlook and add-in versions after policy refresh and
+Outlook restart; user-visible behavior is untested in a live deployment.
+
+See Microsoft's [support for keeping add-ins enabled](https://learn.microsoft.com/office/vba/outlook/concepts/getting-started/support-for-keeping-add-ins-enabled)
+and [classic Outlook add-in warnings](https://support.microsoft.com/outlook/outlook-add-in-warnings).
+New Outlook does not support COM add-ins.
+
+### Skype for Business password storage
+
+`SkypePasswordStorage` configures **Allow storage of user passwords** in the bundled
+`lync16.admx` and English ADML. `Disabled` writes Computer policy `savepassword` DWORD `0`
+under `SOFTWARE\Policies\Microsoft\Office\16.0\Lync`; `Enabled` writes `1`.
+`NotConfigured` removes the local managed value and does not force either behavior.
+When unconfigured, the template describes different defaults for domain and workgroup users.
+
+This applies to Skype for Business, not Teams or general Windows credential storage.
+[Skype for Business Server in-band provisioning](https://learn.microsoft.com/skypeforbusiness/deploy/deploy-clients/configure-client-bootstrapping-policies)
+can override Computer policy, which otherwise takes precedence over User policy.
+Test the target client and server after sign-in; live behavior is untested.
 
 ## Usage Examples
 
@@ -57,6 +97,26 @@ Run on the target VM from the artifact folder; image builds and session-host cus
 
 ```powershell
 .\Configure-Office365.ps1 -AutomaticUpdates Enabled
+```
+
+### Keep a required Outlook add-in enabled
+
+Replace the placeholder with the installed add-in's exact ProgID:
+
+```powershell
+.\Configure-Office365.ps1 -OutlookAlwaysEnabledAddins @('<Vendor.AddinProgID>')
+```
+
+For an image-build customization, pass PowerShell array syntax in the `arguments` string:
+
+```json
+"arguments": "-OutlookAlwaysEnabledAddins @('<Vendor.AddinProgID>')"
+```
+
+### Prevent Skype for Business password storage
+
+```powershell
+.\Configure-Office365.ps1 -SkypePasswordStorage Disabled
 ```
 
 ### Preserve Configurable Values
@@ -172,6 +232,14 @@ HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode
   Enable:                1  (configured mail or active calendar window)
   SyncWindowSetting:     [Value based on -EmailCacheTime]
   SyncWindowSettingDays: [3, 7, or 14 for sub-month windows; otherwise 0]
+```
+
+### Outlook managed add-ins (User — policy path, written to User Registry.pol)
+
+```text
+HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList
+  policyon:      REG_DWORD 1       (when one or more ProgIDs are supplied)
+  <addin ProgID>: REG_SZ    "1"    (always enabled)
 ```
 
 ### Outlook calendar sync (NOT policy path — written to Default User hive)
