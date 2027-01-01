@@ -38,7 +38,10 @@ working AVD service and installer access; image availability alone does not esta
 
 ## Deploy step by step
 
-![Air-gapped deployment path: prepare selected packages and a SHA-256 inventory on the low side, move them through the approved transfer, verify hashes on the high side, then connect, publish Template Specs, deploy Networking and Shared Services, build a custom image when required, deploy the standard host pool, and validate that nothing reaches a public endpoint.](../images/air-gapped-deployment-path.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/air-gapped-deployment-path-dark.png">
+  <img alt="Air-gapped deployment path: prepare selected packages and a SHA-256 inventory on the low side, move them through the approved transfer, verify hashes on the high side, then connect, publish Template Specs, deploy Networking and Shared Services, build a custom image when required, deploy the standard host pool, and validate that nothing reaches a public endpoint." src="../images/air-gapped-deployment-path.png">
+</picture>
 
 1. **Prepare the workstation and transfer bundle.** Follow
    [prepare the low-to-high transfer bundle](#prepare-the-low-to-high-transfer-bundle) through

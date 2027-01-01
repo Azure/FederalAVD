@@ -1,6 +1,9 @@
 # Image Validation Add-On
 
-![Image validation release gate: build excluded from latest, automated test VM, your validation, approve and clear Exclude from latest, then roll out](../../../docs/images/image-validation-flow.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../../docs/images/image-validation-flow-dark.png">
+  <img alt="Image validation release gate: build excluded from latest, automated test VM, your validation, approve and clear Exclude from latest, then roll out" src="../../../docs/images/image-validation-flow.png">
+</picture>
 
 [main.bicep](./main.bicep) deploys infrastructure for a scheduled validation VM:
 a resource group, Windows PowerShell Function App, runtime storage, encryption

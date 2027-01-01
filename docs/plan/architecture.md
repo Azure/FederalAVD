@@ -104,7 +104,10 @@ add-ons. The generic API covers all 36 convention-named abbreviation types and
 uses six-character hashes for globally named types and no hash for scope-local
 types. VM resource names are distinct from Windows computer names.
 
-![What gets created where: default resource-group names for identifier hr in USGov Virginia](../images/resource-groups-where.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/resource-groups-where-dark.png">
+  <img alt="What gets created where: default resource-group names for identifier hr in USGov Virginia" src="../images/resource-groups-where.png">
+</picture>
 
 The table below lists what each group holds and when it is created. Example names assume these values:
 

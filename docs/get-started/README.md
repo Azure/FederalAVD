@@ -5,7 +5,10 @@
 
 Deploy your first Azure Virtual Desktop (AVD) environment without having to understand every FederalAVD component first. **Choose your goal, prepare the essentials, deploy, and validate.**
 
-![Three FederalAVD deployment paths: try FederalAVD, deploy a host pool, and build and customize](../images/quick-start-paths.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/quick-start-paths-dark.png">
+  <img alt="Three FederalAVD deployment paths: try FederalAVD, deploy a host pool, and build and customize" src="../images/quick-start-paths.png">
+</picture>
 
 *Choose the smallest path that meets your goal. Paths B and C both produce a production-ready host pool.*
 

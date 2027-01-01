@@ -200,7 +200,10 @@ live requirements: Portal text-binding changes need a render smoke test, and
 publisher changes need publication and deployment validation. Identify the
 tested cloud and scenarios; do not extrapolate success to other clouds.
 
-![Where FederalAVD docs live: the front door README, the docs library, and cover pages next to the code](docs/images/docs-library-layout.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/docs-library-layout-dark.png">
+  <img alt="Where FederalAVD docs live: the front door README, the docs library, and cover pages next to the code" src="docs/images/docs-library-layout.png">
+</picture>
 
 See [For maintainers](docs/contribute/README.md) for documentation and implementation guidance.
 

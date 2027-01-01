@@ -6,7 +6,10 @@
 Find guidance for your task. If you are new to FederalAVD, start with the
 [quick start](get-started/README.md), then choose the guides you need.
 
-![Where FederalAVD docs live: the front door README, the docs library, and cover pages next to the code](images/docs-library-layout.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/docs-library-layout-dark.png">
+  <img alt="Where FederalAVD docs live: the front door README, the docs library, and cover pages next to the code" src="images/docs-library-layout.png">
+</picture>
 
 ## Get started
 

@@ -9,7 +9,10 @@ For detailed template inputs and examples, see the [Host Pool Template Reference
 
 ## Deployment inputs and resources
 
-![What to deploy before your host pool: 1. Disposable demo? Use the Standard PoC instead. 2. Need a new VNet and subnets? Deploy Networking. 3. Using CMK for images or FSLogix, or need separate owners? Deploy AVD Shared Services or select an approved existing Key Vault. 4. FSLogix storage owned separately? Deploy FSLogix Storage. 5. Need image infrastructure or a custom image? Deploy Image Management; for a custom image, upload artifacts, then build. Then deploy your host pool.](../../images/deploy-before-host-pool.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/deploy-before-host-pool-dark.png">
+  <img alt="What to deploy before your host pool: 1. Disposable demo? Use the Standard PoC instead. 2. Need a new VNet and subnets? Deploy Networking. 3. Using CMK for images or FSLogix, or need separate owners? Deploy AVD Shared Services or select an approved existing Key Vault. 4. FSLogix storage owned separately? Deploy FSLogix Storage. 5. Need image infrastructure or a custom image? Deploy Image Management; for a custom image, upload artifacts, then build. Then deploy your host pool." src="../../images/deploy-before-host-pool.png">
+</picture>
 
 The host-pool orchestrator composes shared workspace, Key Vault, monitoring, and backup capabilities
 with the pool-specific resources; standalone components are not mandatory unless their resources

@@ -11,7 +11,10 @@ deployment for each approach:
 | **AVD Host Pool** (`deployments/hostpools`) | **Standard management** | You manage the VM lifecycle with FederalAVD, your existing automation, or the Session Host Replacer add-on. |
 | **AVD Automated Host Pool** (`deployments/automatedHostPools`) | **Session host configuration management** | The Azure Virtual Desktop service creates, updates, scales, and deletes the VMs from a persistent configuration. |
 
-![Decision tree: government clouds and personal desktops use standard; commercial pooled deployments use automated only when AVD owns VM lifecycle and the preview API is accepted; otherwise use standard.](../images/host-pool-decision.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/host-pool-decision-dark.png">
+  <img alt="Decision tree: government clouds and personal desktops use standard; commercial pooled deployments use automated only when AVD owns VM lifecycle and the preview API is accepted; otherwise use standard." src="../images/host-pool-decision.png">
+</picture>
 
 Not sure? Choose a standard host pool.
 
@@ -27,7 +30,10 @@ controlled image. A standard host pool supports either operating model:
 - **Persistent hosts:** Keep individual VMs for longer periods and update them in place with
   Intune, Configuration Manager, Azure Update Manager, scripts, or another management system.
 
-![Build once, choose your rollout: one Compute Gallery image version rolled out through Session Host Replacer, a manual or custom pipeline, or Session Host Update for automated host pools.](../images/image-rollout-options.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/image-rollout-options-dark.png">
+  <img alt="Build once, choose your rollout: one Compute Gallery image version rolled out through Session Host Replacer, a manual or custom pipeline, or Session Host Update for automated host pools." src="../images/image-rollout-options.png">
+</picture>
 
 An automated host pool is always configuration-managed rather than a collection of individually
 maintained hosts. Azure Virtual Desktop creates and reconciles hosts from Session Host

@@ -66,7 +66,10 @@ FSLogix containers can be configured in multiple ways:
 
 **Do you need sharding?** Most host pools don't. One storage account holds every profile. Shard only when one account can't carry your users' load; FederalAVD then uses one Profile account (plus one Office account, if enabled) per user group.
 
-![How a user finds their profile: with permission sharding the host tries every share and the user lands on the first one they can open; with Object Specific Settings the host maps each group to its share; with Cloud Cache the profile runs from the host's local cache and every listed share gets a full copy. Put each user in exactly one shard group.](../images/how-users-find-profiles.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/how-users-find-profiles-dark.png">
+  <img alt="How a user finds their profile: with permission sharding the host tries every share and the user lands on the first one they can open; with Object Specific Settings the host maps each group to its share; with Cloud Cache the profile runs from the host&#x27;s local cache and every listed share gets a full copy. Put each user in exactly one shard group." src="../images/how-users-find-profiles.png">
+</picture>
 
 #### Two ways to shard
 

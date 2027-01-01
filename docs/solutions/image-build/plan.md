@@ -134,7 +134,10 @@ Arguments for ZIP and PS1 artifacts are PowerShell named parameters parsed by `I
 
 ### Choose a VDI optimization profile
 
-![Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts.](../../images/match-image-to-pool.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/match-image-to-pool-dark.png">
+  <img alt="Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts." src="../../images/match-image-to-pool.png">
+</picture>
 
 | Host pool | How hosts get updates | Profile |
 | --- | --- | --- |
@@ -202,7 +205,10 @@ The existing-resource-group path avoids subscription-level role-assignment right
 
 ### Build architecture
 
-![Inside one image build, six steps on the build VM: 1 Prepare, marketplace image and remove unwanted apps; 2 Microsoft apps (FSLogix, Microsoft 365 Apps, OneDrive, Teams), then restart; 3 your customizations artifacts, then restart; 4 Windows Update from Microsoft Update or WSUS, then restart; 5 Finalize with vdiCustomizations, then optimization profile and cleanup, no restarts; 6 Publish: Sysprep, capture to Compute Gallery, replicate to regions. Typical build: 45-90 minutes.](../../images/image-build-steps.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/image-build-steps-dark.png">
+  <img alt="Inside one image build, six steps on the build VM: 1 Prepare, marketplace image and remove unwanted apps; 2 Microsoft apps (FSLogix, Microsoft 365 Apps, OneDrive, Teams), then restart; 3 your customizations artifacts, then restart; 4 Windows Update from Microsoft Update or WSUS, then restart; 5 Finalize with vdiCustomizations, then optimization profile and cleanup, no restarts; 6 Publish: Sysprep, capture to Compute Gallery, replicate to regions. Typical build: 45-90 minutes." src="../../images/image-build-steps.png">
+</picture>
 
 The source can also be an existing image selected with `customSourceImageResourceId`. Microsoft app installation, customizations, Windows Update, and their associated restarts run only when selected.
 

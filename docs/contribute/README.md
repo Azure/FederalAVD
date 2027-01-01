@@ -4,7 +4,10 @@
 
 # For maintainers
 
-![Where FederalAVD docs live: the front door README, the docs library, and cover pages next to the code](../images/docs-library-layout.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/docs-library-layout-dark.png">
+  <img alt="Where FederalAVD docs live: the front door README, the docs library, and cover pages next to the code" src="../images/docs-library-layout.png">
+</picture>
 
 The root README is the front door; the docs library holds detailed guidance. Cover pages next to deployment code stay at or below 80 lines and link to that library.
 

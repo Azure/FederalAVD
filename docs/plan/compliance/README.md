@@ -7,7 +7,10 @@ FederalAVD deploys Azure Virtual Desktop with secure defaults and configurable s
 
 ## Start here
 
-![Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own.](../../images/compliance-built-in.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/compliance-built-in-dark.png">
+  <img alt="Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own." src="../../images/compliance-built-in.png">
+</picture>
 
 ### What you get by default
 
@@ -22,7 +25,10 @@ Parameters and values: [Built for compliance](../../../README.md#built-for-compl
 
 ### Choose settings for your standard
 
-![Pick your standard: choose your standard, its cloud, and the settings to turn on.](../../images/pick-your-standard.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/pick-your-standard-dark.png">
+  <img alt="Pick your standard: choose your standard, its cloud, and the settings to turn on." src="../../images/pick-your-standard.png">
+</picture>
 
 | Standard | Typical cloud | Turn on | Guide |
 | --- | --- | --- | --- |
