@@ -136,7 +136,7 @@ For AVD Private Link, follow Microsoft's [provider registration and setup](https
 For Azure NetApp Files, register `Microsoft.NetApp` and, when needed for shared AD, the
 `ANFSharedAD` feature; see [NetApp provider registration](https://learn.microsoft.com/azure/azure-netapp-files/azure-netapp-files-register)
 and [shared AD](https://learn.microsoft.com/azure/azure-netapp-files/create-active-directory-connections#shared_ad).
-Use the [Networking guide](../../../deployments/networking/README.md) for VNets, routing, peering, and DNS.
+Use the [Networking guide](../networking/plan.md) for VNets, routing, peering, and DNS.
 
 For confidential VM customer-managed keys, provision the Confidential VM Orchestrator enterprise
 application and pass its tenant-specific object ID as `confidentialVMOrchestratorObjectId`:
