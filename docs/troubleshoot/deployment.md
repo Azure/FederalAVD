@@ -502,5 +502,4 @@ Deploy AVD Shared Services (Step 1) first, wait for it to succeed, then proceed 
 Image Management without CMK, deploy Step 1 and then redeploy Step 2 with the required storage or
 gallery image-version key-management options.
 
-
 **Next:** [Troubleshooting triage](README.md).
