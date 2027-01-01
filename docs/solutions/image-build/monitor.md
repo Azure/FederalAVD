@@ -75,6 +75,6 @@ files and log storage, and choose an appropriate retention period. Temporary fil
 upload attempt when possible. Image Management's default log lifecycle makes blobs eligible for deletion
 after seven days; adjust it when build evidence must be retained longer.
 
-See [detailed log and Run Command steps](../../troubleshoot/README.md#image-build-logs). Typical builds take 45-90 minutes depending on customizations, installer complexity, Windows Update, and network download speeds. For automatic replacement of eligible standard pooled session hosts, see [Session Host Replacer](../../add-ons/session-host-replacer/README.md).
+See [detailed log and Run Command steps](troubleshoot.md#image-build-logs). Typical builds take 45-90 minutes depending on customizations, installer complexity, Windows Update, and network download speeds. For automatic replacement of eligible standard pooled session hosts, see [Session Host Replacer](../../add-ons/session-host-replacer/README.md).
 
 **Next:** [Troubleshoot](troubleshoot.md).

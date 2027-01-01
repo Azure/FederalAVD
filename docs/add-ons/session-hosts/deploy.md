@@ -6,7 +6,7 @@
 > **Before deploying:** Ensure the host pool has a registration token valid for the entire
 > deployment. The add-on reads it and does not create one; without a valid token, deployment fails
 > at `Initialize-SessionHost`. See [Prerequisites](plan.md#prerequisites) and
-> [registration token troubleshooting](../../troubleshoot/README.md#session-host-deployment-fails-at-initialize-sessionhost-registration-token).
+> [registration token troubleshooting](troubleshoot.md#session-host-deployment-fails-at-initialize-sessionhost-registration-token).
 
 ## Template Spec Portal Form (First Deployment)
 
