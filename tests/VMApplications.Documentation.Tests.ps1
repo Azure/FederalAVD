@@ -6,8 +6,15 @@ BeforeAll {
 Describe 'VM Application placement and lifecycle documentation' {
     It 'references both existing placement and lifecycle images' {
         foreach ($image in @('vm-apps-one-image-many-pools.png', 'vm-apps-when-hosts-get-apps.png')) {
-            $document.Contains("](../../images/$image)") | Should -BeTrue
+            $darkImage = $image -replace '\.png$', '-dark.png'
+            $markdownImage = $document.Contains("](../../images/$image)")
+            $pictureImage = $document.Contains("src=`"../../images/$image`"") -and
+                $document.Contains("srcset=`"../../images/$darkImage`"")
+            ($markdownImage -or $pictureImage) | Should -BeTrue
             Test-Path -LiteralPath (Join-Path $repoRoot "docs\images\$image") -PathType Leaf | Should -BeTrue
+            if ($pictureImage) {
+                Test-Path -LiteralPath (Join-Path $repoRoot "docs\images\$darkImage") -PathType Leaf | Should -BeTrue
+            }
         }
     }
 
