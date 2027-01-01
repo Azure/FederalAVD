@@ -547,6 +547,26 @@ Function New-Log {
     Add-Content $script:Log "Date`t`t`tCategory`t`tDetails"
 }
 
+Function Get-OptionalRegistryValue {
+    param (
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Name
+    )
+
+    Try {
+        $properties = Get-ItemProperty -LiteralPath $Path -ErrorAction Stop
+    }
+    Catch [System.Management.Automation.ItemNotFoundException] {
+        return $null
+    }
+
+    $property = $properties.PSObject.Properties[$Name]
+    If ($null -ne $property) {
+        return ,$property.Value
+    }
+    return $null
+}
+
 Function Set-RegistryValue {
     [CmdletBinding()]
     param (
@@ -763,8 +783,8 @@ Try {
 
     # Capture any pre-existing Edge/Chrome proxy config before the STIG GPO import below
     # overwrites it, so it can be restored afterward instead of unconditionally deleted.
-    $Script:PreExistingEdgeProxySettings = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'ProxySettings' -ErrorAction SilentlyContinue
-    $Script:PreExistingChromeProxySettings = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Policies\Google\Chrome' -Name 'ProxySettings' -ErrorAction SilentlyContinue
+    $Script:PreExistingEdgeProxySettings = Get-OptionalRegistryValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Edge' -Name 'ProxySettings'
+    $Script:PreExistingChromeProxySettings = Get-OptionalRegistryValue -Path 'HKLM:\SOFTWARE\Policies\Google\Chrome' -Name 'ProxySettings'
 
     ForEach ($gpoFolder in $GPOFolders) {
         $isOperatingSystemGpo = @($operatingSystemStigFolders | Where-Object {
