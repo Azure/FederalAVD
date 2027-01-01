@@ -33,8 +33,9 @@ Restricted access requires at least one approved IP/CIDR or eligible existing se
 subnet in the form. The form accepts up to five IP/CIDR entries and does not change subnets.
 
 For direct deployments the Bicep defaults to `storageNetworkAccess: PublicEndpoint` and
-`storagePublicNetworkAccess: Auto`; without allowlist rules, this permits public network access.
-Select an explicit restricted or private posture appropriate to your environment. Storage shared
+`storagePublicNetworkAccess: Disabled`; this does not create private endpoints. Select private
+endpoints or explicitly enable restricted or public access so authorized clients have a network
+path. Storage shared
 key access defaults to `false`; the configured `AzureServices` bypass supports Compute Gallery
 ingestion and does not itself grant anonymous access.
 

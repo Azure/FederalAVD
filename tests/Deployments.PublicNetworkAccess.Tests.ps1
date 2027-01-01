@@ -6,10 +6,10 @@ BeforeDiscovery {
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Step = 'networking'; Services = @('storage', 'functionApp') }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Step = 'options'; Services = @('storage') }
     )
-    $matrixCases = @(0..31 | ForEach-Object {
+    $matrixCases = @(0..23 | ForEach-Object {
         @{
             Index = $_
-            Mode = @('Auto', 'Disabled', 'EnabledWithRestrictions', 'Enabled')[[int][Math]::Floor($_ / 8)]
+            Mode = @('Disabled', 'EnabledWithRestrictions', 'Enabled')[[int][Math]::Floor($_ / 8)]
             PrivateEndpoint = ($_ % 8 -ge 4)
             HasIPs = ($_ % 4 -ge 2)
             HasSubnets = ($_ % 2 -eq 1)
@@ -28,10 +28,10 @@ BeforeAll {
         @{ Directory = 'add-ons\sessionHostReplacer'; Entry = 'main'; Step = 'networking'; Services = @('storage', 'functionApp') }
         @{ Directory = 'hostpoolPoc'; Entry = 'hostpoolPoc'; Step = 'options'; Services = @('storage') }
     )
-    $matrixCases = @(0..31 | ForEach-Object {
+    $matrixCases = @(0..23 | ForEach-Object {
         @{
             Index = $_
-            Mode = @('Auto', 'Disabled', 'EnabledWithRestrictions', 'Enabled')[[int][Math]::Floor($_ / 8)]
+            Mode = @('Disabled', 'EnabledWithRestrictions', 'Enabled')[[int][Math]::Floor($_ / 8)]
             PrivateEndpoint = ($_ % 8 -ge 4)
             HasIPs = ($_ % 4 -ge 2)
             HasSubnets = ($_ % 2 -eq 1)
@@ -95,8 +95,8 @@ Describe 'Service-family public-access Portal contracts' {
                 $template.parameters.keyVaultServiceEndpointSubnetResourceIds.type | Should -Be 'array'
             } elseif ($Directory -eq 'imageManagement') {
                 $mode = $template.definitions[$template.parameters.storagePublicNetworkAccess.'$ref'.Replace('#/definitions/', '')]
-                $mode.allowedValues | Should -Contain 'Auto'
-                $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'Auto'
+                @($mode.allowedValues | Sort-Object) | Should -Be @('Disabled', 'Enabled', 'EnabledWithRestrictions')
+                $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'Disabled'
             }
         }
         foreach ($name in $form.view.outputs.parameters.Keys) {
@@ -373,9 +373,8 @@ Describe 'Expanded service public-access matrix' {
 
         $services = @('images', 'vaults', 'files', 'apps')
         foreach ($service in $services) {
-            $hasRules = $HasIPs -or $HasSubnets
-            $expectedPublic = if ($Mode -eq 'Disabled' -or ($Mode -eq 'Auto' -and $PrivateEndpoint -and -not $hasRules)) { 'Disabled' } else { 'Enabled' }
-            $expectedDefault = if ($Mode -eq 'Enabled' -or ($Mode -eq 'Auto' -and -not $PrivateEndpoint -and -not $hasRules)) { 'Allow' } else { 'Deny' }
+            $expectedPublic = if ($Mode -eq 'Disabled') { 'Disabled' } else { 'Enabled' }
+            $expectedDefault = if ($Mode -eq 'Enabled') { 'Allow' } else { 'Deny' }
             $matchingResources = @($resources | Where-Object {
                 $_.tags.networkCase -eq "$service$Index" -and $_.type -in @('Microsoft.Storage/storageAccounts', 'Microsoft.KeyVault/vaults')
             })
@@ -407,7 +406,7 @@ Describe 'Expanded service public-access matrix' {
         }
     }
 
-    It 'evaluates main-compatible Image Management defaults and optional storage guards' {
+    It 'evaluates secure Image Management defaults and optional storage guards' {
         foreach ($case in @(
             @{ Name = 'defaults'; Parameters = ''; StorageCount = 2 }
             @{ Name = 'no-storage'; Parameters = "param deployArtifactsStorageAccount = false`nparam deployBuildLogsStorageAccount = false`nparam storageNetworkAccess = 'PrivateEndpoint'"; StorageCount = 0 }
@@ -427,8 +426,8 @@ $($case.Parameters)
             $storage = @($expanded.predictedResources | Where-Object type -eq 'Microsoft.Storage/storageAccounts')
             $storage.Count | Should -Be $case.StorageCount
             foreach ($account in $storage) {
-                $account.properties.publicNetworkAccess | Should -Be 'Enabled'
-                $account.properties.networkAcls.defaultAction | Should -Be 'Allow'
+                $account.properties.publicNetworkAccess | Should -Be 'Disabled'
+                $account.properties.networkAcls.defaultAction | Should -Be 'Deny'
                 @($account.properties.networkAcls.ipRules).Count | Should -Be 0
                 @($account.properties.networkAcls.virtualNetworkRules).Count | Should -Be 0
             }
@@ -475,8 +474,8 @@ param namingConvention = { workload: 'invalidnetwork' }
     }
 
     It 'keeps inbound and runtime-storage subnet authorization independent in case <Index>' -TestCases @(
-        @{ Index = 32; StorageRules = 2; InboundRules = 0; StorageDefault = 'Deny'; InboundDefault = 'Allow' }
-        @{ Index = 33; StorageRules = 0; InboundRules = 2; StorageDefault = 'Allow'; InboundDefault = 'Deny' }
+        @{ Index = 24; StorageRules = 2; InboundRules = 0; StorageDefault = 'Deny'; InboundDefault = 'Allow' }
+        @{ Index = 25; StorageRules = 0; InboundRules = 2; StorageDefault = 'Allow'; InboundDefault = 'Deny' }
     ) {
         param($Index, $StorageRules, $InboundRules, $StorageDefault, $InboundDefault)
         $storage = @($resources | Where-Object { $_.type -eq 'Microsoft.Storage/storageAccounts' -and $_.tags.networkCase -eq "apps$Index" })
@@ -495,8 +494,8 @@ param namingConvention = { workload: 'invalidnetwork' }
         $matchingResources = @($resources | Where-Object { $_.type -eq 'Microsoft.Web/sites' -and $_.tags.networkCase -eq "apps$Index" })
         $matchingResources.Count | Should -Be 1
         $app = $matchingResources[0]
-        $expectedPublic = if ($Mode -eq 'Disabled' -or ($Mode -eq 'Auto' -and $PrivateEndpoint -and -not ($HasIPs -or $HasSubnets))) { 'Disabled' } else { 'Enabled' }
-        $restrict = $Mode -in @('Disabled', 'EnabledWithRestrictions') -or ($Mode -eq 'Auto' -and ($PrivateEndpoint -or $HasIPs -or $HasSubnets))
+        $expectedPublic = if ($Mode -eq 'Disabled') { 'Disabled' } else { 'Enabled' }
+        $restrict = $Mode -in @('Disabled', 'EnabledWithRestrictions')
         $expectedDefault = if ($restrict) { 'Deny' } else { 'Allow' }
         $app.properties.publicNetworkAccess | Should -Be $expectedPublic
         $site = $app.properties.siteConfig

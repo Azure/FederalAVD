@@ -109,7 +109,7 @@ resource privateEndpointVirtualNetwork 'Microsoft.Network/virtualNetworks@2024-0
 // configured even with public access disabled; Disabled is not a private-only guarantee for trusted services.
 var effectivePermittedIPs = filter(keyVaultPermittedIPs, ip => !empty(trim(ip)))
 var keyVaultSubnetIds = serviceEndpointSubnetIds(keyVaultServiceEndpointSubnetResourceIds)
-var networkAccess = resolveNetworkAccess(keyVaultPublicNetworkAccess, keyVaultPrivateEndpoint, !empty(effectivePermittedIPs) || !empty(keyVaultSubnetIds))
+var networkAccess = resolveNetworkAccess(keyVaultPublicNetworkAccess)
 
 var ipRules = [for ip in effectivePermittedIPs: { value: ip, action: 'Allow' }]
 var keyVaultVnetRules = [for id in keyVaultSubnetIds: { id: id, ignoreMissingVnetServiceEndpoint: false }]

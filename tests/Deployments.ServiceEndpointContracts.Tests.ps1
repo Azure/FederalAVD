@@ -149,7 +149,7 @@ BeforeAll {
     $networkModule = [IO.Path]::GetRelativePath($TestDrive, (Join-Path $repoRoot 'deployments\shared\modules\orchestration\networking\functions.bicep')).Replace('\', '/')
     function Invoke-SubnetVectors([string]$Expression) {
         $fixture = Join-Path $TestDrive 'subnet-vectors.bicep'
-        $import = if ($Expression.Contains('serviceEndpointSubnetIds')) { 'serviceEndpointSubnetIds' } elseif ($Expression.Contains('resolveNetworkAccess')) { 'resolveNetworkAccess' } else { 'endpointTypePublicNetworkAccess' }
+        $import = if ($Expression.Contains('serviceEndpointSubnetIds')) { 'serviceEndpointSubnetIds' } else { 'resolveNetworkAccess' }
         [IO.File]::WriteAllText($fixture, @"
 targetScope = 'local'
 import { $import } from '$networkModule'
@@ -209,8 +209,8 @@ Describe 'Service endpoint deployment contracts' {
         if ($Directory -eq 'imageManagement') {
             $mode = Get-ContractSchema $template $template.parameters.storagePublicNetworkAccess
             $mode.type | Should -Be 'string'
-            @($mode.allowedValues | Sort-Object) | Should -Be @('Auto', 'Disabled', 'Enabled', 'EnabledWithRestrictions')
-            $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'Auto'
+            @($mode.allowedValues | Sort-Object) | Should -Be @('Disabled', 'Enabled', 'EnabledWithRestrictions')
+            $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'Disabled'
             $template.parameters.storageNetworkAccess.defaultValue | Should -Be 'PublicEndpoint'
             @($template.parameters.storageNetworkAccess.allowedValues | Sort-Object) | Should -Be @('PrivateEndpoint', 'PublicEndpoint', 'ServiceEndpoint')
             foreach ($name in @('storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds')) {
@@ -357,7 +357,7 @@ Describe 'Service endpoint deployment contracts' {
         }
         $vaults.variables.effectivePermittedIPs | Should -Match "parameters\('keyVaultPermittedIPs'\)"
         $vaults.variables.networkAccess | Should -Match "parameters\('keyVaultPublicNetworkAccess'\)"
-        $vaults.variables.networkAccess | Should -Match "parameters\('keyVaultPrivateEndpoint'\)"
+        $vaults.variables.networkAccess | Should -Not -Match "parameters\('keyVaultPrivateEndpoint'\)"
         $vaults.resources.keyVaultPrivateEndpointDeployment.properties.parameters.subnetResourceId.value |
             Should -Be "[parameters('keyVaultPrivateEndpointSubnetResourceId')]"
         $vaults.resources.keyVaultPrivateEndpointDeployment.properties.parameters.groupId.value | Should -Be 'vault'
@@ -401,7 +401,7 @@ Describe 'Service endpoint deployment contracts' {
             $fslogix.resources.azureFiles.properties.parameters.$name.value | Should -Be "[parameters('$name')]"
         }
         $azureFiles.variables.networkAccess | Should -Match "parameters\('storagePublicNetworkAccess'\)"
-        $azureFiles.variables.networkAccess | Should -Match "parameters\('storagePrivateEndpoint'\)"
+        $azureFiles.variables.networkAccess | Should -Not -Match "parameters\('storagePrivateEndpoint'\)"
         $azureFiles.variables.effectivePermittedIPs | Should -Match "parameters\('storagePermittedIPs'\)"
         $azureFiles.resources.privateEndpoints.condition | Should -Be "[parameters('storagePrivateEndpoint')]"
         $azureFiles.resources.privateEndpoints.properties.parameters.subnetResourceId.value | Should -Be "[parameters('storagePrivateEndpointSubnetResourceId')]"
@@ -429,7 +429,7 @@ Describe 'Service endpoint deployment contracts' {
     }
 
     It 'evaluates all independent mixed public-policy combinations without inferring access from PEs or rules' {
-        $vectors = Invoke-SubnetVectors "map(['Disabled', 'EnabledWithRestrictions', 'Enabled'], storage => map(['Disabled', 'EnabledWithRestrictions', 'Enabled'], vault => { storage: resolveNetworkAccess(storage, false, true), vault: resolveNetworkAccess(vault, true, false) }))"
+        $vectors = Invoke-SubnetVectors "map(['Disabled', 'EnabledWithRestrictions', 'Enabled'], storage => map(['Disabled', 'EnabledWithRestrictions', 'Enabled'], vault => { storage: resolveNetworkAccess(storage), vault: resolveNetworkAccess(vault) }))"
         $modes = @('Disabled', 'EnabledWithRestrictions', 'Enabled')
         for ($s = 0; $s -lt 3; $s++) {
             for ($v = 0; $v -lt 3; $v++) {
@@ -498,11 +498,6 @@ Describe 'Service endpoint deployment contracts' {
             Should -Throw '*Local naming vectors failed*'
     }
 
-    It 'preserves legacy topology defaults while honoring explicit public-access choices' {
-        $modes = Invoke-SubnetVectors "[endpointTypePublicNetworkAccess('Auto', 'private', false), endpointTypePublicNetworkAccess('Auto', 'service', false), endpointTypePublicNetworkAccess('Auto', 'public', false), endpointTypePublicNetworkAccess('Auto', 'public', true), endpointTypePublicNetworkAccess('Disabled', 'service', true), endpointTypePublicNetworkAccess('Enabled', 'private', true)]"
-        $modes | Should -Be @('Disabled', 'EnabledWithRestrictions', 'Enabled', 'EnabledWithRestrictions', 'Disabled', 'Enabled')
-    }
-
     It 'separates Function App inbound subnet rules from runtime storage rules' {
         $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\add-ons\imageValidation\main.json') -Raw | ConvertFrom-Json
         $app = $template.resources.functionApp.properties.template
@@ -556,8 +551,7 @@ Describe 'Service endpoint deployment contracts' {
     It 'uses one explicit Storage policy for both image-management accounts' {
         $template = Get-Content -LiteralPath (Join-Path $repoRoot 'deployments\imageManagement\imageManagement.json') -Raw | ConvertFrom-Json
         $template.variables.networkAccess | Should -Match "parameters\('storagePublicNetworkAccess'\)"
-        $template.variables.networkAccess | Should -Match "variables\('storagePrivateEndpoint'\)"
-        $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'Auto'
+        $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'Disabled'
         $template.variables.storagePrivateEndpoint | Should -Be "[equals(parameters('storageNetworkAccess'), 'PrivateEndpoint')]"
         $template.variables.storagePrivateEndpointSubnetResourceId | Should -Match "\.requireSubnetResourceId\(parameters\('privateEndpointSubnetResourceId'\), and\(variables\('storageCreated'\), variables\('storagePrivateEndpoint'\)\), 'privateEndpointSubnetResourceId'\)"
         $template.variables.blobPrivateDnsZoneResourceId | Should -Be "[parameters('azureBlobPrivateDnsZoneResourceId')]"

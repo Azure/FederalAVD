@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.50.24.23643",
-      "templateHash": "11395275022085983874"
+      "templateHash": "18109004800737566976"
     }
   },
   "definitions": {
@@ -223,16 +223,15 @@
         }
       }
     },
-    "publicNetworkAccessMode": {
+    "servicePublicNetworkAccessMode": {
       "type": "string",
       "allowedValues": [
-        "Auto",
         "Disabled",
         "Enabled",
         "EnabledWithRestrictions"
       ],
       "metadata": {
-        "description": "Public endpoint mode. Auto preserves legacy private-endpoint/firewall inference and is not offered in Portal forms.",
+        "description": "Explicit service-family public endpoint policy. Independent of private endpoints and allowlists.",
         "__bicep_imported_from!": {
           "sourceTemplate": "../shared/modules/orchestration/networking/functions.bicep"
         }
@@ -1210,23 +1209,15 @@
         "resolveNetworkAccess": {
           "parameters": [
             {
-              "$ref": "#/definitions/publicNetworkAccessMode",
+              "$ref": "#/definitions/servicePublicNetworkAccessMode",
               "name": "mode"
-            },
-            {
-              "type": "bool",
-              "name": "privateEndpoint"
-            },
-            {
-              "type": "bool",
-              "name": "hasRules"
             }
           ],
           "output": {
             "type": "object",
             "value": {
-              "publicNetworkAccess": "[if(or(equals(parameters('mode'), 'Disabled'), and(and(equals(parameters('mode'), 'Auto'), parameters('privateEndpoint')), not(parameters('hasRules')))), 'Disabled', 'Enabled')]",
-              "defaultAction": "[if(or(equals(parameters('mode'), 'Enabled'), and(and(equals(parameters('mode'), 'Auto'), not(parameters('privateEndpoint'))), not(parameters('hasRules')))), 'Allow', 'Deny')]"
+              "publicNetworkAccess": "[if(equals(parameters('mode'), 'Disabled'), 'Disabled', 'Enabled')]",
+              "defaultAction": "[if(equals(parameters('mode'), 'Enabled'), 'Allow', 'Deny')]"
             }
           },
           "metadata": {
@@ -1312,10 +1303,10 @@
       }
     },
     "storagePublicNetworkAccess": {
-      "$ref": "#/definitions/publicNetworkAccessMode",
-      "defaultValue": "Auto",
+      "$ref": "#/definitions/servicePublicNetworkAccessMode",
+      "defaultValue": "Disabled",
       "metadata": {
-        "description": "Optional. Public-access mode for artifacts and build logs. Auto preserves main-branch private-endpoint/firewall inference; explicit modes retain independent allowlists."
+        "description": "Optional. Public-access mode for artifacts and build logs. Private endpoints and allowlists are configured independently."
       }
     },
     "storageServiceEndpointSubnetResourceIds": {
@@ -1487,7 +1478,7 @@
     "logsCustomNetworkInterfaceName": "[replace(replace(replace(variables('naming').privateEndpointNICNameConv, 'VNETID', variables('vnetName')), 'SUBRESOURCE', 'blob'), 'RESOURCE', variables('logsStorageName'))]",
     "effectiveStoragePermittedIPs": "[filter(parameters('storagePermittedIPs'), lambda('ip', not(empty(trim(lambdaVariables('ip'))))))]",
     "storageSubnetIds": "[__bicep.serviceEndpointSubnetIds(parameters('storageServiceEndpointSubnetResourceIds'))]",
-    "networkAccess": "[__bicep.resolveNetworkAccess(parameters('storagePublicNetworkAccess'), variables('storagePrivateEndpoint'), or(not(empty(variables('effectiveStoragePermittedIPs'))), not(empty(variables('storageSubnetIds')))))]",
+    "networkAccess": "[__bicep.resolveNetworkAccess(parameters('storagePublicNetworkAccess'))]",
     "storageNetworkAcls": {
       "bypass": "AzureServices",
       "defaultAction": "[variables('networkAccess').defaultAction]",

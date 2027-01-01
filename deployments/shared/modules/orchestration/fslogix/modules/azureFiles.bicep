@@ -205,7 +205,7 @@ var accountConfigurations = flatten(map(
 // AzureServices bypass is required for Azure Files backup and monitoring.
 var effectivePermittedIPs = filter(storagePermittedIPs, ip => !empty(trim(ip)))
 var storageSubnetIds = serviceEndpointSubnetIds(storageServiceEndpointSubnetResourceIds)
-var networkAccess = resolveNetworkAccess(storagePublicNetworkAccess, storagePrivateEndpoint, !empty(effectivePermittedIPs) || !empty(storageSubnetIds))
+var networkAccess = resolveNetworkAccess(storagePublicNetworkAccess)
 var storageIpRules = [for ip in effectivePermittedIPs: { value: ip, action: 'Allow' }]
 var storageVnetRules = [for id in storageSubnetIds: { id: id, action: 'Allow' }]
 var storageNetworkAcls = {

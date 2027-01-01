@@ -42,8 +42,7 @@ applyTo: "**/*.md"
 - When moving and rewriting pages, use separate commits: move, redistribute,
   then trim.
 - Image Validation and FSLogix Profile Management belong to Jason Masten.
-  Any docs PR may change .md files in those folders. Do not change code, forms,
-  templates, or scripts there.
+  Any docs PR may change .md files in those folders. Do not change the way the functionality works, but template regeneration is permitted.
 
 ## Scope: write for the busy admin
 

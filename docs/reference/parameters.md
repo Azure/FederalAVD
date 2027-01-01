@@ -490,17 +490,15 @@ Image Management uses flat resource-specific networking parameters with unchange
 | Parameter | Default | Description |
 | --- | --- | --- |
 | `storageNetworkAccess` | `PublicEndpoint` | `PublicEndpoint`, `PrivateEndpoint`, or `ServiceEndpoint`; selects whether private endpoints are created |
-| `storagePublicNetworkAccess` | `Auto` | Public-access mode for both new artifacts and build-log Storage accounts: `Auto`, `Disabled`, `EnabledWithRestrictions`, or `Enabled` |
+| `storagePublicNetworkAccess` | `Disabled` | Public-access mode for both new artifacts and build-log Storage accounts: `Disabled`, `EnabledWithRestrictions`, or `Enabled` |
 | `storagePermittedIPs` | `[]` | Independent IP/CIDR allowlist for both created Storage accounts |
 | `storageServiceEndpointSubnetResourceIds` | `[]` | Independent allowlist of existing service-endpoint subnet IDs |
 | `privateEndpointSubnetResourceId` | `''` | Existing subnet shared by both private endpoints; required only for created accounts using `PrivateEndpoint` |
 | `azureBlobPrivateDnsZoneResourceId` | `''` | Optional existing Blob private DNS zone for both private endpoints |
 
-Auto preserves `main`'s firewall inference: without rules, PrivateEndpoint disables public access
-and other topologies allow it; with rules, public access is enabled with a deny-by-default firewall.
-For explicit policy, Disabled retains rules but disables public access; Enabled allows the public
+Disabled retains rules but disables public access; Enabled allows the public
 endpoint; EnabledWithRestrictions denies sources not in the allowlists, subject to the existing
-`AzureServices` bypass. `ServiceEndpoint` does not configure subnets or independently override Auto.
+`AzureServices` bypass. `ServiceEndpoint` does not configure subnets or independently enable public access.
 
 The form keeps its Private default and emits explicit policy, with Restricted and Public options.
 It clears inapplicable fields when no Storage accounts are created. Existing encryption Key Vault
@@ -591,9 +589,8 @@ AVD Control Plane selects independent `workspaceFeedPrivateEndpointSubnetResourc
 and from each other. Monitoring's AMPLS connectivity remains platform-owned.
 
 `privateEndpoint` controls the shared Key Vault endpoint and defaults to `true` in ARM/CLI and the Portal.
-`keyVaultPublicNetworkAccess` controls the new shared Key Vault only and defaults to `Disabled`;
-explicit `Auto` infers access from the private endpoint and firewall rules. Backup, monitoring and AVD networking
-are independent.
+`keyVaultPublicNetworkAccess` controls the new shared Key Vault only and defaults to `Disabled`.
+Backup, monitoring and AVD networking are independent.
 `permittedIPs` retains its empty-array default; `keyVaultServiceEndpointSubnetResourceIds`
 adds an independent allowlist of existing Microsoft.KeyVault-enabled subnets. Subnets are never
 modified. Restricted (`EnabledWithRestrictions`) with neither subnet allowances nor nonblank IP
@@ -601,7 +598,7 @@ rules disables new vault public access. Selected subnet allowances or parameter-
 enable deny-by-default restricted public access. The Shared Services Portal form requires at least
 one eligible Key Vault client subnet in Restricted and emits no IP rules. For disabled public
 access without private endpoints or IP-only rules, use a parameter file. Explicit Disabled
-and Enabled values are applied as supplied; `Auto` uses the inference described above.
+and Enabled values are applied as supplied.
 The existing AzureServices bypass supports documented trusted-service operations even when public
 access is disabled; arbitrary VM/helper/administrator access still needs an authorized path.
 `backupPrivateEndpoint` independently defaults to `true`, and
@@ -676,8 +673,8 @@ accepts only Disabled/Enabled and is independent of those firewall-capable servi
 
 The simplified forms default to Private connectivity; SHR separately defaults app public
 access Off, its app private endpoint On, outbound integration On, and Storage Private.
-CLI defaults remain solution-specific: Image Management retains `Auto`, and Shared Services
-accepts explicit `Auto` to infer access from private endpoint and firewall settings. Consult each entry's contract before omitting inputs.
+CLI defaults remain solution-specific. Image Management and Shared Services default public
+access to `Disabled`; consult each entry's contract before omitting inputs.
 Existing resources are not presented as editable ACLs.
 
 The simplified Host Pool forms have no IP/CIDR grids and emit empty IP arrays. Image Management,
@@ -808,14 +805,13 @@ Neither Host Pool form has IP/CIDR grids, independent public/private switches, o
 The three infrastructure-owner forms expose **Advanced configuration** (`Custom`) for independent
 private endpoints and public access, retaining `storagePublicNetworkAccess` or
 `keyVaultPublicNetworkAccess` as their entry contracts.
-Image Management offers only explicit public-access modes in the form; `Auto` remains a
-parameter-file compatibility option, not a Portal choice.
+Image Management offers only explicit public-access modes.
 Public is available as a last resort, is not recommended, and shows a warning.
 Inactive public-access allowlists export empty arrays. Both Host Pool forms always export empty IP
 allowlists; the owner forms can export configured nonblank IP rules.
 Owner-template parameter files retain independent endpoint/public policies, including IP-only
 or mixed rules where supported. Shared Services maps explicit Restricted with no usable
-subnet/IP rules to Disabled; explicit `Auto` infers access from endpoint and firewall settings. Other owner entries retain
+subnet/IP rules to Disabled. Other owner entries retain
 their explicit deny-unmatched configurations with empty CLI allowlists.
 For advanced Host Pool networking, export the Portal parameters, edit the existing advanced inputs, then
 deploy using that file before creating resources. Both full Host Pool entries accept the

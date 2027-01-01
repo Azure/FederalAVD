@@ -38,7 +38,7 @@ Defaults apply to direct template deployments. The Portal form can select differ
 | `privateEndpointSubnetResourceId` | `string` | `''` | - | Existing subnet required for selected new Key Vault or Backup private endpoints. |
 | `azureKeyVaultPrivateDnsZoneResourceId` | `string` | `''` | - | Optional Key Vault private DNS zone group; private clients still require working DNS. |
 | `permittedIPs` | `array` | `[]` | - | Allowed public IP addresses or CIDR ranges for the new vault. |
-| `keyVaultPublicNetworkAccess` | `publicNetworkAccessMode` | `'Disabled'` | `Auto`, `Disabled`, `EnabledWithRestrictions`, `Enabled` | Select public access and firewall behavior for the new vault. |
+| `keyVaultPublicNetworkAccess` | `servicePublicNetworkAccessMode` | `'Disabled'` | `Disabled`, `EnabledWithRestrictions`, `Enabled` | Select public access and firewall behavior for the new vault. |
 | `keyVaultServiceEndpointSubnetResourceIds` | `string[]` | `[]` | - | Allow existing subnets with Microsoft.KeyVault service endpoints; subnets are not modified. |
 
 ### Monitoring

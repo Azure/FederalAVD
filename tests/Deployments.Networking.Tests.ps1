@@ -30,8 +30,8 @@ Describe 'Image Management flat networking compatibility' {
         $template.parameters.ContainsKey('paasPublicNetworkAccess') | Should -BeFalse
         $form.view.outputs.parameters.ContainsKey('paasPublicNetworkAccess') | Should -BeFalse
         $mode = Get-SolutionSchema $template.parameters.storagePublicNetworkAccess
-        @($mode.allowedValues | Sort-Object) | Should -Be @('Auto', 'Disabled', 'Enabled', 'EnabledWithRestrictions')
-        $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'Auto'
+        @($mode.allowedValues | Sort-Object) | Should -Be @('Disabled', 'Enabled', 'EnabledWithRestrictions')
+        $template.parameters.storagePublicNetworkAccess.defaultValue | Should -Be 'Disabled'
         foreach ($name in @('storagePermittedIPs', 'storageServiceEndpointSubnetResourceIds')) {
             $schema = Get-SolutionSchema $template.parameters[$name]
             $schema.type | Should -Be 'array'

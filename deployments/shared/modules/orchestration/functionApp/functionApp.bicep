@@ -145,8 +145,8 @@ var effectiveStoragePermittedIPs = filter(storagePermittedIPs, ip => !empty(trim
 var effectiveFunctionAppPermittedIPs = filter(functionAppPermittedIPs, ip => !empty(trim(ip)))
 var storageSubnetIds = serviceEndpointSubnetIds(storageServiceEndpointSubnetResourceIds)
 var functionAppSubnetIds = serviceEndpointSubnetIds(functionAppServiceEndpointSubnetResourceIds)
-var networkAccess = resolveNetworkAccess(functionAppPublicNetworkAccess, functionAppPrivateEndpoint, !empty(effectiveFunctionAppPermittedIPs) || !empty(functionAppSubnetIds))
-var storageNetworkAccess = resolveNetworkAccess(storagePublicNetworkAccess, storagePrivateEndpoint, !empty(effectiveStoragePermittedIPs) || !empty(storageSubnetIds))
+var networkAccess = resolveNetworkAccess(functionAppPublicNetworkAccess)
+var storageNetworkAccess = resolveNetworkAccess(storagePublicNetworkAccess)
 var parentTag = empty(hostPoolResourceId) ? {} : { 'cm-resource-parent': hostPoolResourceId }
 var restrictPublicAccess = networkAccess.defaultAction == 'Deny'
 var normalizedStoragePermittedIPs = [
