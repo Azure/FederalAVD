@@ -68,5 +68,4 @@ monitoringSubscriptionId = '22222222-2222-2222-2222-222222222222'     // Monitor
 - Managed identity assignments may need to span subscription boundaries
 - To deploy session hosts and storage to a different subscription than monitoring/control plane, run the deployment from that target subscription context
 
-
 **Next:** [Host pool planning](../solutions/host-pools/plan.md).

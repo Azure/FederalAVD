@@ -49,5 +49,4 @@ For IL5 environments, CMK with HSM protection is required. See [IL5 Isolation](c
 
 > **Recovery Services Vault CMK with private endpoints:** A personal host pool can use CMK and a private endpoint for its VM Recovery Services vault. `backupPrivateEndpoint`, `backupPublicNetworkAccess`, `keyVaultPrivateEndpoint`, and `keyVaultPublicNetworkAccess` are separate settings; `backupPrivateEndpoint` and `keyVaultPrivateEndpoint` default from `deployPrivateEndpoints`. Azure Backup is a [trusted Microsoft service](https://learn.microsoft.com/azure/key-vault/general/overview-vnet-service-endpoints#trusted-services) and may use the Key Vault firewall bypass when public access is disabled. Validate the selected network path and key access; these settings provide implementation evidence but do not by themselves establish control outcomes. See [Personal Host Pool VM Backup](../plan/bcdr.md#personal-host-pool-vm-backup) in the BCDR guide for full details.
 
-
 **Next:** [DoD SRG guidance](compliance/dod-srg.md).

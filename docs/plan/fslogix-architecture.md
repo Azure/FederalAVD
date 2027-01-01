@@ -247,5 +247,4 @@ This feature is automatically enabled when Azure Files Premium is selected for F
 
 **Reference:** [SMB Multichannel Performance - Microsoft Docs](https://docs.microsoft.com/en-us/azure/storage/files/storage-files-smb-multichannel-performance)
 
-
 **Next:** [FSLogix Storage plan](../add-ons/fslogix-storage/plan.md).

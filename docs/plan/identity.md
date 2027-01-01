@@ -194,5 +194,4 @@ This is a pure cloud identity solution using only Entra Id identities with no on
 identitySolution = 'EntraId'
 ```
 
-
 **Next:** [FSLogix architecture](fslogix-architecture.md).

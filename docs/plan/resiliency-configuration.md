@@ -169,5 +169,4 @@ FSLogix session hosts in each region are configured via registry to use both loc
 3. Track storage account availability metrics
 4. Implement health probes for session hosts
 
-
 **Next:** [Business continuity and disaster recovery](bcdr.md).
