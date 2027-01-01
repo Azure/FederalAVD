@@ -23,7 +23,7 @@ and `fslogixRemoteProfileStorageAccountResourceIds`; Office containers use the s
 `fslogixRemoteOfficeStorageAccountResourceIds`. Each Office array contains separate accounts
 paired with its Profile array in identical shard-group order. Existing shared-account Office data
 is not moved; complete the storage/data transition before upgrading SHR. Replacements receive both
-role mappings. See [separate Profile and Office accounts](../../plan/architecture.md#separate-profile-and-office-azure-files-accounts).
+role mappings. See [separate Profile and Office accounts](../../plan/fslogix-storage-design.md#separate-profile-and-office-azure-files-accounts).
 
 Before upgrading, hold new initiations, republish the additional-host Template Spec, and update
 SHR together. Update any external `sessionHostTemplateSpecResourceId` and review the Portal parameter export.
@@ -36,9 +36,9 @@ object IDs. With session-host FSLogix configuration enabled, nonempty OSS groups
 `ActiveDirectoryDomainServices` or `EntraDomainServices`; `EntraKerberos-Hybrid` creates Entra-only
 joined hosts and rejects OSS. Set `fslogixShardOptions` to the existing Azure Files mode in
 parameter files; its default is `None`. This does not migrate data, resize accounts,
-or convert legacy/v2 storage. See [Cloud Cache and sharding](../../plan/architecture.md#cloud-cache-and-sharding),
+or convert legacy/v2 storage. See [Cloud Cache and sharding](../../plan/fslogix-storage-design.md#cloud-cache-and-sharding),
 [the OSS identity boundary](../../plan/fslogix-architecture.md#object-specific-settings-and-session-host-identity),
-and [consumer contract](../../plan/architecture.md#consumer-contract-and-consistency).
+and [consumer contract](../../plan/fslogix-storage-design.md#consumer-contract-and-consistency).
 
 The FSLogix container-size default is 30,000 MB, but the Portal preserves an existing
 container-size tag rather than replacing it. Integrity monitoring defaults on. `diskSizeGB`

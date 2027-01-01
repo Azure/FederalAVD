@@ -5,7 +5,7 @@ Use these notes when changing the standard host-pool or standalone FSLogix Stora
 ## Current Decisions
 
 - All Azure Files callers use fixed AES256 Kerberos ticket encryption. See the
-  [security guidance](../../../../docs/plan/architecture.md#azure-files-security-and-client-compatibility).
+  [security guidance](../../../../docs/plan/fslogix-storage-design.md#azure-files-security-and-client-compatibility).
 - The add-on can consume an existing Recovery Services vault/policy or create a shared regional
   vault in the operations resource group or a dedicated vault in the storage resource group.
   All FSLogix callers exclude Office container shares from backup enrollment. See the

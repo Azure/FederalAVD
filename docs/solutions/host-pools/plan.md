@@ -83,7 +83,7 @@ Commercial/Government examples include `privatelink.wvd.microsoft.com` /
 `privatelink.blob.core.usgovcloudapi.net`, `privatelink.file.core.windows.net` /
 `privatelink.file.core.usgovcloudapi.net`, and `privatelink.vaultcore.azure.net` /
 `privatelink.vaultcore.usgovcloudapi.net`. Global feed, Backup, Queue, Table, and Web Apps have
-additional service-specific zones. See [private DNS namespaces](../../plan/architecture.md#private-dns-namespaces)
+additional service-specific zones. See [private DNS namespaces](../../contribute/shared-module-contracts.md#private-dns-namespaces)
 and [private DNS parameter names](../../reference/parameters.md#private-dns-parameter-names). Verify the complete
 [cloud-specific zone values](https://learn.microsoft.com/azure/private-link/private-endpoint-dns).
 

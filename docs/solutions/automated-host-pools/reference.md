@@ -121,7 +121,7 @@ the Profile quota for both volumes. Explicit null tuning values are not accepted
 The canonical account policy uses definition
 `avdSessionHostConfiguration-ProfileAccounts-DeployIfNotExists` and assignment
 `avd-sh-config-profile`. Resource-group discovery uses canonical Profile and Office account tags.
-See [consumer contract and policy](../../plan/architecture.md#consumer-contract-and-consistency).
+See [consumer contract and policy](../../plan/fslogix-storage-design.md#consumer-contract-and-consistency).
 
 `fslogixProfileProvisionedIops`, `fslogixProfileProvisionedThroughputMiBps`,
 `fslogixOfficeProvisionedIops`, and `fslogixOfficeProvisionedThroughputMiBps` default to `0`:
@@ -226,7 +226,7 @@ creates at most one Premium AVD vault and one vault private endpoint. New creden
 share that vault. Existing credentials and encryption vault IDs remain independently selectable,
 and direct deployment parameters can supply separate existing CMK vaults for the consumers.
 There is one retention input and one complete-name override. See the
-[unified Key Vault contract](../../plan/architecture.md#existing-and-newly-created-key-vaults).
+[unified Key Vault contract](../../plan/credentials.md#existing-and-newly-created-key-vaults).
 
 The automated entry orchestrator routes Key Vault ownership through Shared Services. For
 production customer-managed encryption, create the shared encryption Key Vault through the

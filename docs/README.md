@@ -6,6 +6,8 @@
 Find guidance for your task. If you are new to FederalAVD, start with the
 [quick start](get-started/README.md), then choose the guides you need.
 
+![Where FederalAVD docs live: the front door README, the docs library, and cover pages next to the code](images/docs-library-layout.png)
+
 ## Get started
 
 - [Quick start](get-started/README.md): choose a path, deploy, and validate.
@@ -63,3 +65,5 @@ Find guidance for your task. If you are new to FederalAVD, start with the
 - [Graph permissions](reference/graph-permissions.md): configure managed identity permissions.
 
 **Next:** [Get started with FederalAVD](get-started/README.md).
+
+Changing FederalAVD? See [For maintainers](contribute/README.md).

@@ -200,6 +200,10 @@ live requirements: Portal text-binding changes need a render smoke test, and
 publisher changes need publication and deployment validation. Identify the
 tested cloud and scenarios; do not extrapolate success to other clouds.
 
+![Where FederalAVD docs live: the front door README, the docs library, and cover pages next to the code](docs/images/docs-library-layout.png)
+
+See [For maintainers](docs/contribute/README.md) for documentation and implementation guidance.
+
 Documentation-only changes need link and formatting checks, not deployment tests,
 unless they change executable examples that require validation. If any required
 check cannot run, state the blocker and remaining validation explicitly rather

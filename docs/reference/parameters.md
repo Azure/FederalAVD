@@ -26,7 +26,7 @@ FSLogix `ShardOSS` and nonempty `fslogixOSSGroups` require supported domain-join
 Current `EntraKerberos-Hybrid` means hybrid users on Entra-only joined hosts, so use `ShardPerms`
 without Cloud Cache, or use unsharded Cloud Cache. Parameter-file and policy guards reject
 unsupported OSS requests explicitly. Entra Domain Services OSS is untested in a live deployment. See
-[Cloud Cache and sharding](../plan/architecture.md#cloud-cache-and-sharding) for the sharding compatibility check
+[Cloud Cache and sharding](../plan/fslogix-storage-design.md#cloud-cache-and-sharding) for the sharding compatibility check
 and how additional-host and replacer deployments derive it. See
 [the OSS identity boundary](../plan/fslogix-architecture.md#object-specific-settings-and-session-host-identity).
 
@@ -94,7 +94,7 @@ New Azure Files storage always uses AES256 Kerberos tickets; there is no encrypt
 shared FSLogix modules. Azure NetApp Files separately enables AES
 encryption on created AD connections. Existing/adopted storage is not reconfigured.
 
-See [Azure Files security and client compatibility](../plan/architecture.md#azure-files-security-and-client-compatibility)
+See [Azure Files security and client compatibility](../plan/fslogix-storage-design.md#azure-files-security-and-client-compatibility)
 for supported-client prerequisites and per-shard live validation.
 
 Azure Files media is `Standard` (HDD) or `Premium` (SSD). Billing is independently selected
@@ -150,7 +150,7 @@ inputs require v2. V2 global limits are 32-262144 GiB, SSD 3000-102400 IOPS / 10
 and HDD 500-50000 IOPS / 60-5120 MiB/s. Regional/account limits can be lower; validate the target
 environment. Capacity and performance are billed as provisioned, not as consumed.
 Existing-resource arrays do not resize or convert accounts or transfer their data. See the
-[design compatibility contract](../plan/architecture.md#provisioned-v2-sizing-and-compatible-interfaces).
+[design compatibility contract](../plan/fslogix-storage-design.md#provisioned-v2-sizing-and-compatible-interfaces).
 
 ---
 
@@ -166,7 +166,7 @@ Policy share-name parameters accepted for compatibility do not override the
 container type. The storage add-on's `fslogixConfiguration` output does not include that property.
 
 </details>
-See the [container configuration contract](../plan/architecture.md#container-type-is-the-fslogix-configuration-source-of-truth).
+See the [container configuration contract](../plan/fslogix-storage-design.md#container-type-is-the-fslogix-configuration-source-of-truth).
 
 ## Naming Convention
 
@@ -526,7 +526,7 @@ forward independent Storage public-access policies, IP arrays and service-endpoi
 The public mode defaults to `Disabled`; its shared type is a string enumeration,
 not an object. Private endpoint deployment remains independent of public access.
 Resource-module interfaces, NetApp Files, and backup behavior are unchanged.
-See [deployment intent and Azure-shaped inputs](../plan/architecture.md#deployment-intent-and-azure-shaped-inputs)
+See [deployment intent and Azure-shaped inputs](../contribute/shared-module-contracts.md#deployment-intent-and-azure-shaped-inputs)
 for the adapter boundary and an example of the mode-to-API translation.
 
 ### Key Vault module parameter alignment
