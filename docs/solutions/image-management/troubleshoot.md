@@ -47,6 +47,9 @@ Confidential VM key with this option enabled can fail. See
 - The base downloads files are in `deployments/shared/data/` and are included with the repository — they should always be present
 - If you expect optional downloads to be merged, verify `customer/parameters/imageManagement/downloads.json` exists and contains valid JSON
 
+For ZIP packaging, include exactly one root-level PowerShell entry script; see the
+[artifact packaging rules](artifacts.md).
+
 ## Artifacts
 
 ### Common issues
