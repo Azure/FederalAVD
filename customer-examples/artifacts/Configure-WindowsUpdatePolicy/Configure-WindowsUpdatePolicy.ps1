@@ -15,7 +15,7 @@
     ('Auto download and schedule the install'). Plan a separate image-patching process
     if disabling automatic updates. No NotConfigured/reset switch is exposed.
 .PARAMETER DeferQualityUpdatesPeriodInDays
-    String containing an integer 0 through 30; default '0'. 'Select when Quality
+    Integer 0 through 30; default 0. 'Select when Quality
     Updates are received' uses DeferQualityUpdates=1 and this REG_DWORD number of days
     for 1..30. '0' removes both deferral policy values rather than preserving them.
     Applies only in the enabled-update branch. This is a deferral, not an update pause,
@@ -62,8 +62,8 @@
 param (
     [switch]$DisableUpdates,
 
-    [ValidateSet("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30")]
-    [string]$DeferQualityUpdatesPeriodInDays = "0",
+    [ValidateRange(0, 30)]
+    [int]$DeferQualityUpdatesPeriodInDays = 0,
 
     [ValidateSet("EveryDay", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")]
     [string]$ScheduledInstallDay = "EveryDay",
@@ -608,7 +608,6 @@ function Get-RelativePolicyKeyPath {
 #endregion RegistryPol
 
 #region Initialization
-[int]$DeferQualityUpdatesPeriodInDays = $DeferQualityUpdatesPeriodInDays
 Switch ($ScheduledInstallDay) {
     "Sunday" { [int]$ScheduledInstallDay = 1 }
     "Monday" { [int]$ScheduledInstallDay = 2 }

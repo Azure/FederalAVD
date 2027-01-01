@@ -127,7 +127,7 @@ Run on the target VM from the artifact folder; image builds and session-host cus
 
 When passing the same parameter through an image-build or session-host customization, keep the
 native PowerShell array syntax inside the JSON `arguments` string. `Invoke-Customization.ps1`
-converts it to a string array before splatting the parameters into this script:
+lets PowerShell bind it to this script's string array parameter:
 
 ```json
 "arguments": "-ApplicationsToSTIG @('Google Chrome','Mozilla Firefox') -SearchForApplications"

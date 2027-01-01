@@ -33,6 +33,7 @@ Chrome's registry root and policy names.
 - Enable or disable Developer Tools (F12) for authorized users
 - Configure a Safe Browsing allowlist for trusted domains
 - Allow popups for specific trusted URLs
+- Optionally select client certificates for specified sites
 - Optionally limit certificate-warning click-through to approved HTTPS origins
 - Optionally enforce address-bar search availability and a single default search provider
 
@@ -51,7 +52,7 @@ Chrome's registry root and policy names.
 
 Array of owned policy names: `SafeBrowsingAllowlistDomains`, `PopupsAllowedForUrls`,
 `SearchProvider`, `DownloadRestrictions`, `ExtensionSettings`, `MultimediaRedirection`,
-`SSLErrorOverrides`. Default: empty. Removes selected local policy
+`SSLErrorOverrides`, `AutoSelectCertificateForUrls`. Default: empty. Removes selected local policy
 after applying other image defaults. `SearchProvider` removes the five managed provider
 values. Explicit data and a reset for the same setting cannot be combined. Unrelated,
 domain and MDM policies are not removed. Empty arrays preserve existing managed lists.
@@ -70,6 +71,57 @@ domain and MDM policies are not removed. Empty arrays preserve existing managed 
 - **Default:** `@('[*.]mil','[*.]gov','[*.]portal.azure.us','[*.]usgovcloudapi.net','[*.]azure.com','[*.]azure.net')`
 - **Description:** URL patterns allowed to display popup windows
 - **Policy Reference:** [PopupsAllowedForUrls](https://chromeenterprise.google/policies/?policy=PopupsAllowedForUrls)
+
+### `AutoSelectCertificateForUrls`
+
+One rule per URL pattern. Each rule has a `pattern` string and a `filter` object, supplied as
+a hashtable (or a JSON string); for example:
+
+```powershell
+$rules = @(
+    @{ pattern = 'https://app.example.gov'; filter = @{ ISSUER = @{ CN = 'Example Issuing CA' } } }
+    @{ pattern = 'https://portal.example.gov'; filter = @{ SUBJECT = @{ O = 'Example Organization' } } }
+)
+.\Configure-ChromePolicy.ps1 -AutoSelectCertificateForUrls $rules
+```
+
+Nonempty input replaces the local list; omission, `$null`, or `@()` preserves it.
+`-ResetPolicy AutoSelectCertificateForUrls` removes it; do not combine reset and input.
+The script checks for a nonempty `pattern` and an object-valued `filter`; it does not
+validate browser URL-pattern syntax or the filter schema. Use the vendor format and inspect
+`chrome://policy`. An empty filter (`@{}`) imposes no extra restriction beyond the server's
+certificate request. Use narrowly scoped patterns and issuer/subject filters; automatic
+selection can disclose a client certificate to a matching site.
+
+For an Image Build customization, separate the rules with commas. In the Portal's
+**Arguments** field enter:
+
+```text
+-AutoSelectCertificateForUrls @{ pattern = 'https://app.example.gov'; filter = @{ ISSUER = @{ CN = 'Example Issuing CA' } } }, @{ pattern = 'https://portal.example.gov'; filter = @{} }
+```
+
+In an Image Build ARM parameter file, use the same text; single quotes need no JSON escaping:
+
+```json
+"vdiCustomizations": {
+  "value": [{
+    "name": "Configure-ChromePolicy",
+    "blobNameOrUri": "Configure-ChromePolicy.zip",
+    "arguments": "-AutoSelectCertificateForUrls @{ pattern = 'https://app.example.gov'; filter = @{ ISSUER = @{ CN = 'Example Issuing CA' } } }, @{ pattern = 'https://portal.example.gov'; filter = @{} }"
+  }]
+}
+```
+
+The empty filter in the second example is intentionally broad and should be replaced with a
+suitable filter for production.
+
+The bundled `chrome.admx`/English ADML defines this policy for Computer and User under
+Content settings; this artifact writes mandatory Computer policy as numbered `REG_SZ`
+values under `Software\Policies\Google\Chrome\AutoSelectCertificateForUrls`. Use a currently
+supported browser and Windows build. Verify the effective policy and certificate selection
+in a new browser session; domain/MDM policy can override local settings. Unconfigured policy
+does not automatically select a certificate. See the
+[Chrome Enterprise policy reference](https://chromeenterprise.google/policies/?policy=AutoSelectCertificateForUrls).
 
 ### `SSLErrorOverrideAllowed`, `SSLErrorOverrideAllowedForOrigins`
 
@@ -111,7 +163,8 @@ domain and MDM policies are not removed. Empty arrays preserve existing managed 
 
 ### `ExtensionSettings`
 
-Complete Chrome extension-management JSON. Empty preserves policy; a nonempty value replaces
+Complete Chrome extension-management policy, as a hashtable keyed by extension ID (or a JSON
+object string). Empty preserves policy; a nonempty value replaces
 the complete value and is not merged with other browser-management sources. Include all required
 extensions. Reset it with `-ResetPolicy ExtensionSettings`.
 
@@ -123,7 +176,7 @@ commercial-cloud deployments and clients.
 ### `MultimediaRedirectionAllowedVideoSites`, `MultimediaRedirectionAllowedCallSites`, `MultimediaRedirectionHideAdvancedSettings`
 
 These optional values are written under the MMR extension's `3rdparty\extensions` policy key.
-Site lists are semicolon-delimited FQDNs. `HideAdvancedSettings` accepts a nullable Boolean.
+Site lists are string arrays of FQDNs; the script stores them semicolon-delimited. `HideAdvancedSettings` accepts a nullable Boolean.
 Omitted/empty values preserve existing policy. `-ResetPolicy MultimediaRedirection` removes the
 three extension-specific values while leaving `ExtensionSettings` intact.
 
@@ -134,11 +187,22 @@ three extension-specific values while leaving `ExtensionSettings` intact.
 Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
 
 ```powershell
-$extensionSettings = '{"lfmemoeeciijgkjkgbgikoonlkabmlno":{"installation_mode":"force_installed","update_url":"https://clients2.google.com/service/update2/crx"}}'
+$extensionSettings = @{
+    lfmemoeeciijgkjkgbgikoonlkabmlno = @{
+        installation_mode = 'force_installed'
+        update_url        = 'https://clients2.google.com/service/update2/crx'
+    }
+}
 .\Configure-ChromePolicy.ps1 `
     -ExtensionSettings $extensionSettings `
     -MultimediaRedirectionAllowedCallSites 'calls.example.com' `
     -MultimediaRedirectionHideAdvancedSettings $true
+```
+
+The same settings in the **Arguments** field or a parameter file `arguments` value:
+
+```text
+-ExtensionSettings @{ lfmemoeeciijgkjkgbgikoonlkabmlno = @{ installation_mode = 'force_installed'; update_url = 'https://clients2.google.com/service/update2/crx' } } -MultimediaRedirectionAllowedCallSites 'calls.example.com' -MultimediaRedirectionHideAdvancedSettings $true
 ```
 
 ### Basic Usage (Default Settings)

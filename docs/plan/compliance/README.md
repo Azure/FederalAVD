@@ -215,10 +215,9 @@ Pass arguments to override defaults — for example, to target only specific app
 }
 ```
 
-For PowerShell artifacts, use native PowerShell values in the `arguments` string: `@()` for string
+For PowerShell artifacts, write the `arguments` string in native PowerShell syntax: `@()` for
 arrays, `$true` or `$false` for booleans, and a parameter name without a value for a switch.
-`Invoke-Customization.ps1` converts these values to typed named parameters before invoking the
-artifact. See [`customer-examples/artifacts/DoD-STIGs/README.md`](../../../customer-examples/artifacts/DoD-STIGs/README.md) for all parameters.
+PowerShell binds these values to the artifact's parameter types. See [`customer-examples/artifacts/DoD-STIGs/README.md`](../../../customer-examples/artifacts/DoD-STIGs/README.md) for all parameters.
 
 **Deploy at VM runtime:** To apply the current STIG package to an existing fleet, add the same artifact reference to the `sessionHostCustomizations` parameter in the host pool deployment instead of `customizations` in the image build. The mechanism is identical; only the parameter name differs. For a new STIG release, prefer building and validating a clean image because incremental application does not guarantee that settings removed from the newer release are deleted.
 

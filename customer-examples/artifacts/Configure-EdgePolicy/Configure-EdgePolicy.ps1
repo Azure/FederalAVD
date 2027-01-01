@@ -13,7 +13,7 @@
     Array of owned policy names, default empty. Removes the selected local policy after
     applying other defaults. Choices: SmartScreenAllowListDomains, PopupsAllowedForUrls,
     SearchProvider, DownloadRestrictions, HideFirstRunExperience, NonRemovableProfileEnabled,
-    HttpsUpgradesEnabled, SSLErrorOverrides. SearchProvider removes all managed
+    HttpsUpgradesEnabled, SSLErrorOverrides, AutoSelectCertificateForUrls. SearchProvider removes all managed
     search-provider values; SSLErrorOverrides removes the global value and origin list.
     Cannot combine a reset with explicit data for that same setting. Does not remove
     domain/MDM policy or unrelated values. Empty list data still means preserve.
@@ -32,6 +32,13 @@
     [*.]mil, [*.]gov, [*.]portal.azure.us, [*.]usgovcloudapi.net, [*.]azure.com,
     [*.]azure.net. A nonempty array replaces numbered REG_SZ list entries. $null or
     @() leaves existing entries unchanged. Does not globally enable pop-up windows.
+.PARAMETER AutoSelectCertificateForUrls
+    'Automatically select client certificates for these sites'. One rule per item, each
+    a hashtable (or JSON string) with a content-setting URL pattern and filter object, for
+    example @{ pattern = 'https://app.example.com'; filter = @{ ISSUER = @{ CN = 'Example CA' } } }.
+    A nonempty array replaces the numbered REG_SZ list; omitted, $null or @() preserves it.
+    An empty filter adds no certificate restriction beyond the server's request. Review
+    patterns and filters carefully. Use ResetPolicy AutoSelectCertificateForUrls to remove it.
 .PARAMETER SSLErrorOverrideAllowed
     Controls whether users can proceed from HTTPS warning pages. Allowed writes 1;
     Blocked writes 0; Unchanged preserves; NotConfigured removes the policy. A scoped
@@ -47,10 +54,11 @@
     search. Null/omitted skips the write and preserves existing policy. Configure
     $true explicitly when selecting a managed search provider. This is not a switch.
 .PARAMETER ManagedSearchEngines
-    'Manage Search Engines' (ManagedSearchEngines), a JSON string stored as REG_SZ.
-    Default empty string: preserve existing policy. A non-whitespace value is written
-    verbatim only when DefaultSearchProviderSearchURL is empty; JSON is not validated
-    by this script. Use Edge's documented JSON schema, up to 100 engines, with a default.
+    'Manage Search Engines' (ManagedSearchEngines), stored as a JSON REG_SZ. Supply one
+    hashtable per engine, or one JSON array string.
+    Default empty: preserve existing policy. Written only when
+    DefaultSearchProviderSearchURL is empty; a string is written verbatim and the engine
+    schema is not validated. Use Edge's documented schema, up to 100 engines, with a default.
     Selecting managed engines removes the legacy provider URL/name/keyword/suggestion
     values. Cannot be combined with a nonempty DefaultSearchProviderSearchURL.
     Requires a supporting Edge version (100+); browser restart required.
@@ -77,15 +85,17 @@
     provider means removal. No search-mode selection preserves it. Edge also
     requires an enabled default provider. This is not a global suggestion toggle.
 .PARAMETER ExtensionSettings
-    'Configure extension management settings' JSON written to ExtensionSettings.
+    'Configure extension management settings' written to ExtensionSettings as JSON. Supply
+    a hashtable keyed by extension ID, or a JSON object string.
     Empty preserves existing policy. This replaces the complete browser policy JSON,
     so include every managed extension; it is not merged. Use the vendor schema and
     the Microsoft MMR extension ID when configuring multimedia redirection.
 .PARAMETER MultimediaRedirectionAllowedVideoSites
-    Semicolon-delimited allowed video-redirection sites for the MMR extension. Empty
-    preserves the extension policy value; use ResetPolicy MultimediaRedirection to remove it.
+    Allowed video-redirection sites for the MMR extension, as a string array. They are
+    stored semicolon-delimited; one already-delimited string also works. Empty preserves
+    the extension policy value; use ResetPolicy MultimediaRedirection to remove it.
 .PARAMETER MultimediaRedirectionAllowedCallSites
-    Semicolon-delimited allowed call-redirection sites for the MMR extension. Empty
+    Allowed call-redirection sites for the MMR extension, as a string array. Empty
     preserves the extension policy value.
 .PARAMETER MultimediaRedirectionHideAdvancedSettings
     Nullable Boolean for the MMR extension's HideAdvancedSettings value. Null preserves
@@ -109,6 +119,8 @@
 .LINK
     https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines
 .LINK
+    https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/autoselectcertificateforurls
+.LINK
     https://learn.microsoft.com/en-us/azure/virtual-desktop/multimedia-redirection
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
@@ -117,7 +129,7 @@ param (
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$DeveloperTools = 'Allowed',
 
-    [ValidateSet('SmartScreenAllowListDomains', 'PopupsAllowedForUrls', 'SearchProvider', 'DownloadRestrictions', 'HideFirstRunExperience', 'NonRemovableProfileEnabled', 'HttpsUpgradesEnabled', 'ExtensionSettings', 'MultimediaRedirection', 'SSLErrorOverrides')]
+    [ValidateSet('SmartScreenAllowListDomains', 'PopupsAllowedForUrls', 'AutoSelectCertificateForUrls', 'SearchProvider', 'DownloadRestrictions', 'HideFirstRunExperience', 'NonRemovableProfileEnabled', 'HttpsUpgradesEnabled', 'ExtensionSettings', 'MultimediaRedirection', 'SSLErrorOverrides')]
     [string[]]$ResetPolicy = @(),
 
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies#smartscreenallowlistdomains
@@ -127,6 +139,9 @@ param (
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies#popupsallowedforurls
     [Parameter(Mandatory = $false)]
     [string[]]$PopupsAllowedForUrls = @('[*.]mil','[*.]gov','[*.]portal.azure.us','[*.]usgovcloudapi.net','[*.]azure.com','[*.]azure.net'),
+
+    # Hashtables or JSON strings, one per rule.
+    [object[]]$AutoSelectCertificateForUrls = @(),
 
     [ValidateSet('Allowed', 'Blocked', 'Unchanged', 'NotConfigured')]
     [string]$SSLErrorOverrideAllowed = 'Unchanged',
@@ -140,10 +155,10 @@ param (
     [Nullable[bool]]$DefaultSearchProviderEnabled = $null,
 
     # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/managedsearchengines
-    # JSON array of search engine objects, one marked "is_default": true. Leave empty to skip.
+    # Search engine hashtables (or one JSON array string), one marked is_default. Leave empty to skip.
     # NOTE: do not also set DefaultSearchProviderSearchURL - Edge ignores ManagedSearchEngines if that policy is set.
     [Parameter(Mandatory = $false)]
-    [string]$ManagedSearchEngines = '',
+    [object]$ManagedSearchEngines = '',
 
     # Simpler alternative to ManagedSearchEngines - enforces a single default provider.
     # Only written when DefaultSearchProviderSearchURL is non-empty. Do not set both this and
@@ -164,18 +179,36 @@ param (
     [Parameter(Mandatory = $false)]
     [string]$DefaultSearchProviderSuggestURL = '',
 
+    # Hashtable keyed by extension ID, or a JSON object string.
     [Parameter(Mandatory = $false)]
-    [string]$ExtensionSettings = '',
+    [object]$ExtensionSettings = '',
 
     [Parameter(Mandatory = $false)]
-    [string]$MultimediaRedirectionAllowedVideoSites = '',
+    [string[]]$MultimediaRedirectionAllowedVideoSites = @(),
 
     [Parameter(Mandatory = $false)]
-    [string]$MultimediaRedirectionAllowedCallSites = '',
+    [string[]]$MultimediaRedirectionAllowedCallSites = @(),
 
     [Parameter(Mandatory = $false)]
     [Nullable[bool]]$MultimediaRedirectionHideAdvancedSettings = $null
 )
+
+# Policy registry values are text, so convert native PowerShell values here.
+if ($ManagedSearchEngines -isnot [string]) {
+    $engines = @($ManagedSearchEngines | Where-Object { $null -ne $_ })
+    $ManagedSearchEngines = if ($engines.Count) { ConvertTo-Json -InputObject $engines -Compress -Depth 20 } else { '' }
+}
+if ($null -ne $ExtensionSettings -and $ExtensionSettings -isnot [string]) {
+    if ($ExtensionSettings -isnot [System.Collections.IDictionary]) { throw 'ExtensionSettings must be a hashtable or a JSON string.' }
+    $ExtensionSettings = ConvertTo-Json -InputObject $ExtensionSettings -Compress -Depth 20
+}
+if ($null -ne $AutoSelectCertificateForUrls) {
+    $AutoSelectCertificateForUrls = @($AutoSelectCertificateForUrls | ForEach-Object {
+            if ($_ -is [string]) { $_ } else { ConvertTo-Json -InputObject $_ -Compress -Depth 20 }
+        })
+}
+[string]$MultimediaRedirectionAllowedVideoSites = $MultimediaRedirectionAllowedVideoSites -join ';'
+[string]$MultimediaRedirectionAllowedCallSites = $MultimediaRedirectionAllowedCallSites -join ';'
 
 if (-not [string]::IsNullOrWhiteSpace($ManagedSearchEngines) -and -not [string]::IsNullOrWhiteSpace($DefaultSearchProviderSearchURL)) {
     throw 'ManagedSearchEngines and DefaultSearchProviderSearchURL are mutually exclusive.'
@@ -193,6 +226,20 @@ foreach ($policyName in $ResetPolicy) {
 
 if ($SSLErrorOverrideAllowedForOrigins.Count -gt 0 -and $SSLErrorOverrideAllowed -ne 'Blocked') {
     throw 'SSLErrorOverrideAllowed must be explicitly set to Blocked when SSLErrorOverrideAllowedForOrigins is supplied.'
+}
+
+foreach ($rule in $AutoSelectCertificateForUrls) {
+    if ([string]::IsNullOrWhiteSpace($rule) -or -not $rule.TrimStart().StartsWith('{')) {
+        throw 'Each AutoSelectCertificateForUrls entry must be a JSON object with a nonempty pattern string and a filter object.'
+    }
+    $parsedRule = ConvertFrom-Json -InputObject $rule -ErrorAction Stop
+    if ($parsedRule -isnot [pscustomobject] -or
+        $parsedRule.PSObject.Properties.Name -cnotcontains 'pattern' -or
+        $parsedRule.pattern -isnot [string] -or [string]::IsNullOrWhiteSpace($parsedRule.pattern) -or
+        $parsedRule.PSObject.Properties.Name -cnotcontains 'filter' -or
+        $parsedRule.filter -isnot [pscustomobject]) {
+        throw 'Each AutoSelectCertificateForUrls entry must be a JSON object with a nonempty pattern string and a filter object.'
+    }
 }
 
 #region Functions
@@ -865,6 +912,16 @@ If ($Script:AdmxImported) {
             $i++
         }
     }
+    if ($null -ne $AutoSelectCertificateForUrls -and $AutoSelectCertificateForUrls.Count -gt 0) {
+        # AutoSelectCertificateForUrls: an empty filter accepts any server-matching certificate.
+        # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-policies/autoselectcertificateforurls
+        Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge\AutoSelectCertificateForUrls'
+        $i = 1
+        foreach ($rule in $AutoSelectCertificateForUrls) {
+            Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath 'Software\Policies\Microsoft\Edge\AutoSelectCertificateForUrls' -RegistryValue $i -RegistryType STRING -RegistryData $rule
+            $i++
+        }
+    }
     if ($DeveloperTools -in @('Allowed', 'Blocked')) {
         # https://learn.microsoft.com/en-us/deployedge/microsoft-edge-browser-policies/developertoolsavailability
         Set-PolicyRegistryValue -Scope 'Computer' -RegistryKeyPath 'Software\Policies\Microsoft\Edge' -RegistryValue 'DeveloperToolsAvailability' -RegistryType 'DWORD' -RegistryData (@{ Allowed = 1; Blocked = 2 }[$DeveloperTools])
@@ -927,7 +984,7 @@ If ($Script:AdmxImported) {
         Set-PolicyRegistryValue -Scope Computer -RegistryKeyPath $mmrPolicyKey -RegistryValue HideAdvancedSettings -RegistryType DWORD -RegistryData ([int]$MultimediaRedirectionHideAdvancedSettings)
     }
     foreach ($policyName in $ResetPolicy) {
-        if ($policyName -in @('SmartScreenAllowListDomains', 'PopupsAllowedForUrls')) {
+        if ($policyName -in @('SmartScreenAllowListDomains', 'PopupsAllowedForUrls', 'AutoSelectCertificateForUrls')) {
             Clear-PolicyRegistryKeyValues -Scope Computer -RegistryKeyPath "Software\Policies\Microsoft\Edge\$policyName"
         } elseif ($policyName -eq 'MultimediaRedirection') {
             foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {
@@ -971,6 +1028,18 @@ If ($Script:AdmxImported) {
         $i = 1
         ForEach ($url in $PopupsAllowedForUrls) {
             Set-ItemProperty -Path "$edgeKey\PopupsAllowedForUrls" -Name $i -Value $url -Type String -Force
+            $i++
+        }
+    }
+    if ($null -ne $AutoSelectCertificateForUrls -and $AutoSelectCertificateForUrls.Count -gt 0) {
+        $certificateKey = "$edgeKey\AutoSelectCertificateForUrls"
+        if (Test-Path -LiteralPath $certificateKey) {
+            Remove-Item -LiteralPath $certificateKey -Recurse -Force -ErrorAction Stop
+        }
+        New-Item -Path $certificateKey -Force -ErrorAction Stop | Out-Null
+        $i = 1
+        foreach ($rule in $AutoSelectCertificateForUrls) {
+            Set-ItemProperty -Path $certificateKey -Name $i -Value $rule -Type String -Force -ErrorAction Stop
             $i++
         }
     }
@@ -1039,7 +1108,12 @@ If ($Script:AdmxImported) {
         }
     }
     foreach ($policyName in $ResetPolicy) {
-        if ($policyName -in @('SmartScreenAllowListDomains', 'PopupsAllowedForUrls')) {
+        if ($policyName -eq 'AutoSelectCertificateForUrls') {
+            $certificateKey = "$edgeKey\AutoSelectCertificateForUrls"
+            if (Test-Path -LiteralPath $certificateKey) {
+                Remove-Item -LiteralPath $certificateKey -Recurse -Force -ErrorAction Stop
+            }
+        } elseif ($policyName -in @('SmartScreenAllowListDomains', 'PopupsAllowedForUrls')) {
             Remove-Item -LiteralPath "$edgeKey\$policyName" -Recurse -Force -ErrorAction SilentlyContinue
         } elseif ($policyName -eq 'MultimediaRedirection') {
             foreach ($valueName in @('AllowedVideoRedirectionSites', 'AllowedCallRedirectionSites', 'HideAdvancedSettings')) {

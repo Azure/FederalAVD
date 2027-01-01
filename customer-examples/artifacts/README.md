@@ -53,22 +53,24 @@ configuration only) or require manually staged files (such as patch files for
 
 Image-build and session-host customizations pass one `arguments` string through the shared
 `Invoke-Customization.ps1` orchestrator. For every `.ps1` artifact, including a `.ps1` inside a
-ZIP package, the orchestrator converts that string to typed named parameters and splats them into
-the artifact script.
+ZIP package, write the string as you would after the script name at a Windows PowerShell prompt.
+PowerShell binds the values to the types in the script's `param()` block, so declare the types you
+need instead of converting strings inside the script.
 
 - Strings: `-Mode Full` or `-Mode 'Value with spaces'`
+- Numbers: `-Days 30`
 - Booleans: `-Enabled $true` or `-Enabled $false`
-- Switches: `-Force` with no value
-- String arrays: `-Domains @('a.com','b.com')`
+- Switches: `-Force` with no value, or `-Force:$false`
+- Arrays: `-Domains @('a.com','b.com')` or `-Codes 0,3010`
+- Hashtables: `-Settings @{ Name = 'value'; Count = 2 }`
 
-Use native `@()` syntax for string arrays inside JSON parameter files; single quotes require no
-JSON escaping. The shared parser does not evaluate `@{}` hashtables or arbitrary PowerShell
-objects. If an artifact accepts structured data as a string, serialize that payload in the format
-the artifact documents, such as the JSON string accepted by Edge `ManagedSearchEngines`.
+Single quotes require no JSON escaping. Only literal values are accepted: variables, subexpressions,
+and commands fail the customization before the script runs. If an artifact accepts structured data
+as a string, such as the JSON accepted by Edge `ManagedSearchEngines`, pass it in single quotes.
+EXE, MSI, and BAT artifacts use their executable's own command-line syntax instead.
 
 See [Artifact argument guidance](../../docs/solutions/image-management/reference-artifact-contract.md#the-invoke-customizationps1-orchestrator) for
-the complete shared argument contract. EXE, MSI, and BAT artifacts use their executable's own
-command-line syntax instead of PowerShell parameter splatting.
+the complete shared argument contract.
 
 ---
 

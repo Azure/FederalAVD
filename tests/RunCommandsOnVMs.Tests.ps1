@@ -8,7 +8,7 @@ BeforeAll {
         param($Node)
 
         if ($Node -is [string]) {
-            if ($Node.Contains('function ConvertTo-ParametersSplat')) { $Node }
+            if ($Node.Contains('function ConvertTo-ArtifactInvocation')) { $Node }
         }
         elseif ($Node -is [System.Collections.IEnumerable]) {
             foreach ($item in $Node) { Find-CustomizationScript -Node $item }
@@ -27,13 +27,11 @@ BeforeAll {
     $errors = $null
     $ast = [Management.Automation.Language.Parser]::ParseInput($embeddedScripts[0], [ref]$null, [ref]$errors)
     if ($errors.Count -gt 0) { throw ($errors.Message -join '; ') }
-    foreach ($name in @('Split-ArgumentString', 'ConvertTo-ParametersSplat')) {
-        $definition = $ast.Find({
-            param($node)
-            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
-        }, $true)
-        . ([scriptblock]::Create($definition.Extent.Text))
-    }
+    $definition = $ast.Find({
+        param($node)
+        $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'ConvertTo-ArtifactInvocation'
+    }, $true)
+    . ([scriptblock]::Create($definition.Extent.Text))
 
     $artifactPath = Join-Path $repoRoot 'customer-examples\artifacts\Configure-OneDrivePinnedFolders\Configure-OneDrivePinnedFolders.ps1'
     $artifactAst = [Management.Automation.Language.Parser]::ParseFile($artifactPath, [ref]$null, [ref]$null)
@@ -78,7 +76,7 @@ Describe 'Run Commands on VMs shared customization wrapper' {
     ) {
         param($Arguments, $Expected)
 
-        $parameters = ConvertTo-ParametersSplat -ArgumentString $Arguments
+        $parameters = & (ConvertTo-ArtifactInvocation -ArgumentString $Arguments) { param([string[]]$Folders) $PSBoundParameters } @{}
         $parameters.Folders | Should -BeOfType ([string])
         ($parameters.Folders -is [string[]]) | Should -BeTrue
         $parameters.Folders.Count | Should -Be $Expected.Count
@@ -90,8 +88,7 @@ Describe 'Run Commands on VMs shared customization wrapper' {
 
     It 'decodes JSON escaping once before native array and integer parameter binding' {
         $row = '{"arguments":"-Folders @(''Documents\\cspid'') -WaitTimeoutSeconds 900 -RetryIntervalSeconds 10"}' | ConvertFrom-Json
-        $parameters = ConvertTo-ParametersSplat -ArgumentString $row.arguments
-        $result = & {
+        $result = & (ConvertTo-ArtifactInvocation -ArgumentString $row.arguments) {
             param([string[]]$Folders, [int]$WaitTimeoutSeconds, [int]$RetryIntervalSeconds)
             Assert-RelativeFolders -Paths $Folders
             [pscustomobject]@{
@@ -99,7 +96,7 @@ Describe 'Run Commands on VMs shared customization wrapper' {
                 WaitTimeoutSeconds = $WaitTimeoutSeconds
                 RetryIntervalSeconds = $RetryIntervalSeconds
             }
-        } @parameters
+        } @{}
 
         $result.Folders.Count | Should -Be 1
         $result.Folders[0] | Should -BeExactly 'Documents\cspid'
@@ -109,20 +106,19 @@ Describe 'Run Commands on VMs shared customization wrapper' {
     }
 
     It 'preserves existing scalar, boolean, switch, and omitted argument behavior' {
-        $parameters = ConvertTo-ParametersSplat -ArgumentString '-Mode "my value" -Enabled $false -Force'
-        $result = & {
+        $result = & (ConvertTo-ArtifactInvocation -ArgumentString '-Mode "my value" -Enabled $false -Force') {
             param([string]$Mode, [bool]$Enabled, [switch]$Force)
             [pscustomobject]@{ Mode = $Mode; Enabled = $Enabled; Force = [bool]$Force }
-        } @parameters
+        } @{}
 
         $result.Mode | Should -BeExactly 'my value'
         $result.Enabled | Should -BeFalse
         $result.Force | Should -BeTrue
-        (ConvertTo-ParametersSplat -ArgumentString '').Count | Should -Be 0
+        (& (ConvertTo-ArtifactInvocation -ArgumentString '') { $args.Count } @{}) | Should -Be 0
     }
 
     It 'still rejects doubled path separators entered literally in the Portal' {
-        $parameters = ConvertTo-ParametersSplat -ArgumentString "-Folders @('Documents\\cspid')"
+        $parameters = & (ConvertTo-ArtifactInvocation -ArgumentString "-Folders @('Documents\\cspid')") { param([string[]]$Folders) $PSBoundParameters } @{}
         { Assert-RelativeFolders -Paths $parameters.Folders } | Should -Throw '*invalid relative path*'
     }
 }
