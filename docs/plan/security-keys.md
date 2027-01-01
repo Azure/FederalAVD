@@ -27,14 +27,10 @@ Each parameter accepts: `PlatformManaged` (default), `CustomerManaged`, or `Cust
 
 ### Compliance Guidance
 
-The following historical control-mapping statements require authorization-owner review. They are
-not current compliance guidance; selecting CMK alone does not establish a control outcome.
+Customer-managed keys support encryption-at-rest controls such as NIST SP 800-53 SC-28.
+Whether HSM-backed keys are required is your authorizing official's decision.
 
-> [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) **SC-28 (Protection of Information at Rest)** requires cryptographic mechanisms to protect the confidentiality and integrity of information at rest. **SC-28(1)** extends this to cryptographic protection for specific categories of data. CMK satisfies these controls by ensuring your organization retains key custody — Microsoft cannot decrypt your data without access to your Key Vault.
->
-> Microsoft's [Secure Future Initiative (SFI)](https://www.microsoft.com/en-us/security/blog/2024/05/03/security-above-all-else-expanding-microsofts-secure-future-initiative/) identifies key management and identity-bound encryption as foundational to a Zero Trust security posture. Storing keys in Azure Key Vault Premium with HSM protection (FIPS 140 Level 3 validated) and configuring automatic key rotation aligns with SFI's principle of protecting identities and secrets at every layer.
->
-> For IL5 environments, CMK with HSM protection is required. See [IL5 Isolation](compliance/dod-srg.md#dod-cloud-computing-srg--impact-level-5-il5).
+Microsoft's [Secure Future Initiative (SFI)](https://www.microsoft.com/en-us/security/blog/2024/05/03/security-above-all-else-expanding-microsofts-secure-future-initiative/) identifies key management and identity-bound encryption as foundational to a Zero Trust security posture. Storing keys in Azure Key Vault Premium with HSM protection (FIPS 140 Level 3 validated) and configuring automatic key rotation aligns with SFI's principle of protecting identities and secrets at every layer.
 
 **Reference:** [Azure Server-Side Encryption - Microsoft Docs](https://learn.microsoft.com/azure/virtual-machines/disk-encryption)
 

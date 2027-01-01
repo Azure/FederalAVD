@@ -144,17 +144,17 @@ fslogixAdminGroups = [
 
 | Service Tier | Parameter Value | Performance | Features |
 | --- | --- | --- | --- |
-| Premium | `Premium` | Up to 100,000 IOPS per share, sub-millisecond latency | SMB Multichannel automatically enabled, Zone-Redundant Storage (ZRS) support |
+| Premium | `Premium` | See [Azure Files scale targets](https://learn.microsoft.com/azure/storage/files/storage-files-scale-targets) | SMB Multichannel automatically enabled, Zone-Redundant Storage (ZRS) support |
 | Standard | `Standard` | Standard performance tier | Large file share option enabled |
 
 Select backend `fslogixStorageService = 'AzureFiles'` and media with `fslogixProfileStorageTier`.
 
 **Azure NetApp Files:**
 
-| Service Tier | Parameter Value | Performance | Compatibility |
-| --- | --- | --- | --- |
-| Premium | `Premium` | Up to 450,000 IOPS | ADDS only |
-| Standard | `Standard` | Up to 320,000 IOPS | ADDS only |
+| Service Tier | Parameter Value |
+| --- | --- |
+| Premium | `Premium` |
+| Standard | `Standard` |
 
 Select backend `fslogixStorageService = 'AzureNetAppFiles'` and service level with
 `fslogixNetAppServiceLevel`. Backend values no longer contain media/service level.
@@ -164,7 +164,8 @@ Select backend `fslogixStorageService = 'AzureNetAppFiles'` and service level wi
 - `netAppVolumesSubnetResourceId` - Subnet delegated to Microsoft.Netapp/volumes
 - Active Directory connection (new or existing via `existingSharedActiveDirectoryConnection`)
 - Appropriate capacity pool sizing
-- Only supported with Active Directory Domain Services identity solution
+
+The host pool form offers Azure NetApp Files only with AD DS. The FSLogix Storage add-on also accepts Entra Domain Services, which hasn't been validated end to end (see [#122](https://github.com/Azure/FederalAVD/issues/122)).
 
 ### Deployed Resources
 
@@ -186,13 +187,7 @@ Select backend `fslogixStorageService = 'AzureNetAppFiles'` and service level wi
   - For Entra Kerberos: Can automate App Registration configuration via Microsoft Graph
   - For customer-managed keys: Access to Key Vault
 
-**Management Resources (Azure Files Premium only):**
-
-> **Review:** Storage Quota Manager is a separately deployed add-on and also supports other Azure
-> Files account and billing types; verify its [supported accounts](../add-ons/storage-quota-manager/plan.md#supported-accounts-and-limits).
-
-- Function App for automatic quota increase management (see [Storage Quota Manager Add-On](../add-ons/storage-quota-manager/README.md))
-- App Service Plan, Application Insights, and metadata storage account
+The separately deployed [Storage Quota Manager add-on](../add-ons/storage-quota-manager/plan.md) can increase and decrease Azure Files share quotas for supported FileStorage provisioned v1 Premium and provisioned v2 Standard or Premium accounts, and StorageV2 pay-as-you-go Standard accounts.
 
 **Backup Resources (optional):**
 

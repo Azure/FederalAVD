@@ -55,8 +55,10 @@ storage resilience with zonal compute resilience.
 
 - **Azure Files / Premium media**: Recommended for production. ZRS or LRS. Does not support GRS.
 - **Azure Files / Standard media**: This solution offers LRS and ZRS.
-- **Azure NetApp Files / Premium service level**: Highest IOPS tier (450,000 IOPS). Redundancy managed through ANF capacity pool SKU and Cross-Region Replication.
-- **Azure NetApp Files / Standard service level**: Standard IOPS tier (320,000 IOPS).
+- **Azure NetApp Files / Premium service level**: Redundancy managed through ANF capacity pool SKU and Cross-Region Replication.
+- **Azure NetApp Files / Standard service level**: Standard service level.
+
+See [Azure Files scale targets](https://learn.microsoft.com/azure/storage/files/storage-files-scale-targets) for Azure Files performance limits.
 
 **Reference:** [Azure Storage redundancy](https://learn.microsoft.com/en-us/azure/storage/common/storage-redundancy)
 
@@ -72,7 +74,7 @@ fslogixProfileStorageTier = 'Premium'          // Production-grade storage
 
 - Automatic failover between availability zones
 - No data loss during zone failures
-- No user impact during zone maintenance
+- Zone-redundant storage keeps profile shares available if a single zone fails.
 - Complements availability zones for session hosts
 
 ### Multi-Region Redundancy

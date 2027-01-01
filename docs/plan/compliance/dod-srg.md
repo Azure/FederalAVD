@@ -37,11 +37,7 @@ universal requirement for every government workload.
 >
 > **Unsupported configurations:** If the required isolation cannot be provided, consult the AO and cloud provider about approved alternatives. Do not assume that cost or an internal risk acceptance overrides the platform authorization's conditions.
 
-**Existing wording requiring review:** The earlier Features guidance stated the following. It is
-not verified as an approved exemption and must not be used to bypass the isolation requirements
-above:
-
-> **Exemptions:** If Dedicated Hosts are operationally or financially infeasible, you may request a technical exception through your Authorizing Official (AO). Any exception must be documented in your SSP with compensating controls and a formal written risk acceptance.
+IL5 compute isolation requirements come from [Microsoft's IL5 isolation guidance](https://learn.microsoft.com/azure/azure-government/documentation-government-impact-level-5) and your authorizing official; FederalAVD doesn't grant or imply an exception.
 
 | Requirement | Implementation | Type | Parameter / Feature |
 | --- | --- | --- | --- |
