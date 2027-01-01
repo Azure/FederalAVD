@@ -11,7 +11,7 @@ Customer-managed keys (CMK) allow your organization to hold and control the encr
 
 ### Services and Parameters
 
-CMK is applied across the solution through four parameters, each independently controlled:
+CMK is applied across the solution through five parameters, each independently controlled:
 
 | Parameter | Template | Protects |
 | --- | --- | --- |
@@ -26,6 +26,9 @@ Each parameter accepts: `PlatformManaged` (default), `CustomerManaged`, or `Cust
 > **Storage accounts always use infrastructure encryption** (`requireInfrastructureEncryption: true`) regardless of the CMK setting — the platform encryption layer is always present. Enabling CMK on a storage account therefore always produces double encryption without requiring a separate parameter value.
 
 ### Compliance Guidance
+
+The following existing control-mapping statements require authorization-owner review; selecting
+CMK alone does not establish a control outcome.
 
 [NIST SP 800-53 Rev 5](https://csrc.nist.gov/pubs/sp/800/53/r5/upd1/final) **SC-28 (Protection of Information at Rest)** requires cryptographic mechanisms to protect the confidentiality and integrity of information at rest. **SC-28(1)** extends this to cryptographic protection for specific categories of data. CMK satisfies these controls by ensuring your organization retains key custody — Microsoft cannot decrypt your data without access to your Key Vault.
 

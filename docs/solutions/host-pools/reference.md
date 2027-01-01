@@ -10,7 +10,7 @@ design. The standard deployment supports AD DS, Microsoft Entra Domain Services,
 Entra Kerberos cloud-only or hybrid configurations. Select the Entra security groups that should
 receive desktop access, and prepare the appropriate credentials or existing credentials vault.
 See [identity parameters](../../../deployments/hostpools/README.md#identity--authentication) and the
-[identity solutions overview](../../reference/features.md#identity-solutions).
+[identity solutions overview](../../plan/identity.md#identity-solutions).
 
 ![Identity picker: Active Directory Domain Services and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only and Entra ID storage keys use Entra-joined hosts. AD DS is the only option for Azure NetApp Files, cloud-only Entra Kerberos is Azure Commercial only, and with storage keys every host can open every profile.](../../images/identity-profile-storage.png)
 
@@ -54,6 +54,25 @@ If you build a custom image, select the [VDI optimization profile](../image-buil
 | `customImageResourceId` | Compute Gallery image definition ID (uses its latest version) or image-version ID (pins that version) |
 | `customImageLicenseType` | `Windows_Client` or `Windows_Server` for a gallery image |
 
+## GPU drivers and VM security
+
+For recognized NVIDIA A10, AMD NVv4, and AMD V710 VM sizes, the session-host orchestration deploys
+the corresponding GPU driver extension and passes the GPU type to initialization. Verify size and
+extension availability in the target cloud and region; see [GPU acceleration](https://learn.microsoft.com/azure/virtual-desktop/configure-vm-gpu).
+
+The standard host-pool template defaults `startVMOnConnect` to `true`; disable it when on-demand
+power-on is not wanted. See [Start VM on Connect](https://learn.microsoft.com/azure/virtual-desktop/start-virtual-machine-connect).
+
+The standard template defaults `securityType` to `TrustedLaunch`, with `secureBootEnabled` and
+`vTpmEnabled` both `true`. Choose supported images and sizes; these are configurable inputs rather
+than automatic image detection. A guest attestation extension is deployed when applicable.
+See [Trusted Launch](https://learn.microsoft.com/azure/virtual-machines/trusted-launch).
+
+Choose `ConfidentialVM` as `securityType` only with a supported size and image. Confidential OS
+disk encryption is optional and requires additional key and orchestrator setup; see
+[confidential VM guidance](https://learn.microsoft.com/azure/confidential-computing/confidential-vm-overview)
+and [host-pool planning](plan.md#domain-and-feature-prerequisites).
+
 ## FSLogix storage
 
 For pooled hosts, choose Azure Files or Azure NetApp Files, or use approved existing storage where
@@ -74,7 +93,7 @@ See [storage parameters](../../../deployments/hostpools/README.md#storage) and t
 
 When configuring session hosts for Azure Files, the Portal form and parameter-file guards both
 exclude `ShardOSS` for Entra Kerberos and `ShardPerms` with Cloud Cache. See the
-[OSS identity boundary](../../reference/features.md#object-specific-settings-and-session-host-identity).
+[OSS identity boundary](../../plan/fslogix-architecture.md#object-specific-settings-and-session-host-identity).
 
 ## Security and Zero Trust
 

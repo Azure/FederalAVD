@@ -5,6 +5,8 @@
 
 These FederalAVD parameters configure zone, storage, and multi-region resiliency. See [business continuity and disaster recovery](bcdr.md) for recovery strategy and operating trade-offs.
 
+## Resiliency parameters
+
 ### Availability Zones and Availability Sets
 
 Deploy session hosts across Availability Zones or Availability Sets to provide infrastructure-level redundancy and higher SLAs. This feature is available for both **pooled** and **personal** host pools. For pooled pools, the benefit is that a failure event does not affect all users simultaneously. For personal pools, the benefit is the same at the organizational level — not all users' VMs are taken offline at once — though individual users are still tied to their assigned VM.

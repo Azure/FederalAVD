@@ -188,6 +188,9 @@ Select backend `fslogixStorageService = 'AzureNetAppFiles'` and service level wi
 
 **Management Resources (Azure Files Premium only):**
 
+> **Review:** Storage Quota Manager is a separately deployed add-on and also supports other Azure
+> Files account and billing types; verify its [supported accounts](../add-ons/storage-quota-manager/plan.md#supported-accounts-and-limits).
+
 - Function App for automatic quota increase management (see [Storage Quota Manager Add-On](../add-ons/storage-quota-manager/README.md))
 - App Service Plan, Application Insights, and metadata storage account
 

@@ -53,6 +53,13 @@ FederalAVD can deploy and connect many of the Azure Virtual Desktop, image, stor
 The layers form one operating system for the endpoint fleet. No single layer establishes the
 security boundary by itself.
 
+For standard host pools, set `storagePublicNetworkAccess` and `keyVaultPublicNetworkAccess`
+independently of `storagePrivateEndpoint` and `keyVaultPrivateEndpoint`, then validate subnet and
+DNS reachability. Use `artifactsUserAssignedIdentityResourceId` for artifact access, separate
+session-host subnets and NSG rules, monitoring, and the encryption options required by your design.
+Use Azure Bastion for approved administrative access instead of exposing RDP to the public internet.
+See the [federal Zero Trust mappings](compliance/zero-trust.md).
+
 | Layer | FederalAVD role | Customer or external responsibility |
 | --- | --- | --- |
 | Identity | Supports multiple session-host join models, managed identities, application-group assignment, and Key Vault-backed deployment credentials | Tenant configuration, Conditional Access, identity governance, privileged access, and account lifecycle |

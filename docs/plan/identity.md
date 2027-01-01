@@ -37,7 +37,7 @@ This is the traditional hybrid identity model where both user accounts and sessi
   objects; the temporary deployment VM remains in a workgroup
 - Azure NetApp Files domain integration still requires the temporary deployment VM to join the domain
 - Kerberos authentication with AES256 for Azure Files; created Azure NetApp Files AD connections separately enable AES encryption
-- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) section below for complete configuration details
+- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) for complete configuration details
 
 **Parameter Configuration:**
 
@@ -73,7 +73,7 @@ This cloud-managed domain service option provides domain services without requir
 - Supports Azure Files only (Azure NetApp Files not supported)
 - Azure Files storage accounts are registered with Entra Domain Services; the temporary deployment
   VM remains in a workgroup and uses explicit credentials for directory operations
-- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) section below for complete configuration details
+- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) for complete configuration details
 
 **Parameter Configuration:**
 
@@ -109,7 +109,7 @@ This hybrid approach allows session hosts to be Entra joined while still support
 - Supports Azure Files only (Azure NetApp Files not supported)
 - Storage accounts use Entra Id Kerberos authentication
 - User accounts must exist in Active Directory (synchronized to Entra Id)
-- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) section below for complete configuration details
+- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) for complete configuration details
 
 > [!IMPORTANT]
 > Hybrid group restriction uses per-share Azure RBAC and does not require an AD lookup account,
@@ -144,7 +144,7 @@ This is a pure cloud identity solution using only Entra Id identities with no on
 
 - Supports Azure Files only (Azure NetApp Files not supported)
 - Storage accounts use Entra Kerberos authentication
-- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) section below for complete configuration details
+- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) for complete configuration details
 
 > [!IMPORTANT]
 > For Entra Kerberos with Cloud Only Identities, this solution can automate the required App Registration updates (Private Link URIs, group support tag, and admin consent), if you provide a User Assigned Managed Identity with the correct permissions.
@@ -186,7 +186,7 @@ This is a pure cloud identity solution using only Entra Id identities with no on
 - Supports Azure Files only (Azure NetApp Files not supported)
 - Session hosts use storage account keys for authentication (no Kerberos)
 - Single storage account only - no sharding or NTFS permissions
-- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) section below for complete configuration details
+- See [FSLogix Profile Storage](fslogix-architecture.md#fslogix-profile-storage) for complete configuration details
 
 **Parameter Configuration:**
 

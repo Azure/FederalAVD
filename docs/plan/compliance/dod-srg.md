@@ -37,6 +37,12 @@ universal requirement for every government workload.
 >
 > **Unsupported configurations:** If the required isolation cannot be provided, consult the AO and cloud provider about approved alternatives. Do not assume that cost or an internal risk acceptance overrides the platform authorization's conditions.
 
+**Existing wording requiring review:** The earlier Features guidance stated the following. It is
+not verified as an approved exemption and must not be used to bypass the isolation requirements
+above:
+
+> **Exemptions:** If Dedicated Hosts are operationally or financially infeasible, you may request a technical exception through your Authorizing Official (AO). Any exception must be documented in your SSP with compensating controls and a formal written risk acceptance.
+
 | Requirement | Implementation | Type | Parameter / Feature |
 | --- | --- | --- | --- |
 | Compute isolation — dedicated physical hosts (US Gov AZ/TX/VA) | Standard session hosts can use pre-provisioned Azure Dedicated Host(s) or a Dedicated Host Group. Verify the selected host SKU, region, and placement. | Configurable | `dedicatedHostResourceId` or `dedicatedHostGroupResourceId` |

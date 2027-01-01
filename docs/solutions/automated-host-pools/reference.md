@@ -186,7 +186,7 @@ The automated host-pool implementation automatically uses per-share Azure RBAC f
 group restrictions. For `EntraKerberos-Hybrid`, its deployment VM does not resolve AD group SIDs
 and does not require domain-controller line-of-sight or lookup credentials. Azure Files with AD DS
 applies selected groups through per-share Azure RBAC; Entra Domain Services applies group NTFS ACLs;
-Azure NetApp Files uses its NTFS workflow. See [the OSS identity boundary](../../reference/features.md#object-specific-settings-and-session-host-identity).
+Azure NetApp Files uses its NTFS workflow. See [the OSS identity boundary](../../plan/fslogix-architecture.md#object-specific-settings-and-session-host-identity).
 
 For Entra-joined hosts, **Enable Microsoft Entra Kerberos ticket retrieval** sets the client policy
 independently of FSLogix. It supports Entra Kerberos workloads and the partial-TGT exchange for

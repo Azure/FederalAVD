@@ -15,7 +15,7 @@ Entra ID via Entra Connect Sync or Entra Cloud Sync. "Hybrid" describes the user
 These hosts support **permission-based FSLogix sharding (`ShardPerms`)**, not Object Specific
 Settings (`ShardOSS`). Microsoft requires traditional AD SIDs and hybrid-Entra joined VMs for OSS
 with synchronized identities. Group SID lookup and Kerberos tickets do not remove that requirement.
-See [OSS eligibility and the current FederalAVD identity boundary](../reference/features.md#object-specific-settings-and-session-host-identity).
+See [OSS eligibility and the current FederalAVD identity boundary](fslogix-architecture.md#object-specific-settings-and-session-host-identity).
 
 For Entra Kerberos identities, FederalAVD automatically assigns each selected Entra group to only
 its matching Profile and Office Azure file shares. The default storage-account share permission is
@@ -56,7 +56,7 @@ hosts; the external VDI team owns host-side OSS configuration. Follow the
 | AD lookup | Not required for hybrid group share RBAC |
 
 No direct SID input is exposed. `ShardOSS` remains subject to the
-[host identity boundary](../reference/features.md#object-specific-settings-and-session-host-identity).
+[host identity boundary](fslogix-architecture.md#object-specific-settings-and-session-host-identity).
 See Microsoft's [identity and client prerequisites](https://learn.microsoft.com/en-us/azure/storage/files/storage-files-identity-auth-hybrid-identities-enable?tabs=azure-portal%2Cintune).
 
 ### User Assigned Managed Identity (Optional)
