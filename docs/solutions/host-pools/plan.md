@@ -134,7 +134,7 @@ is not universally required. See [Microsoft's domain-join guidance](https://lear
 </details>
 
 Register `Microsoft.DesktopVirtualization` in the subscription and enable `EncryptionAtHost` when
-required by the chosen VM settings; see [encryption-at-host troubleshooting](../../troubleshoot/README.md#encryption-at-host-not-enabled).
+required by the chosen VM settings; see [encryption-at-host troubleshooting](../../troubleshoot/deployment.md#encryption-at-host-not-enabled).
 For AVD Private Link, follow Microsoft's [provider registration and setup](https://learn.microsoft.com/azure/virtual-desktop/private-link-setup).
 For Azure NetApp Files, register `Microsoft.NetApp` and, when needed for shared AD, the
 `ANFSharedAD` feature; see [NetApp provider registration](https://learn.microsoft.com/azure/azure-netapp-files/azure-netapp-files-register)

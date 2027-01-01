@@ -83,6 +83,6 @@ private routes can update an existing workspace's feed settings and affect every
    required [alerts](../../add-ons/avd-alerts/README.md).
 5. If backup is enabled, verify the policy and protected items and test the recovery procedure.
 
-For failures, see [Troubleshooting](../../troubleshoot/README.md#session-host-and-connection-troubleshooting).
+For failures, see [Troubleshooting](troubleshoot.md#session-host-and-connection-troubleshooting).
 
 **Next:** [Operate](operate.md).
