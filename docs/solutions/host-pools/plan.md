@@ -32,6 +32,9 @@ deployment removes during cleanup.
 
 **Portal baseline and Bicep minimal defaults:** The Portal form defaults to HSM-backed disk double encryption and backup and collects the inputs those settings need. Direct Bicep uses minimal defaults (`PlatformManaged`, `recoveryServices: false`) to reduce required parameters; download and reuse Portal-generated parameters to keep those selections in code. The form also defaults new Profile Azure Files to Premium/Provisioned v2; direct Bicep defaults to Standard/Legacy.
 
+For standard pools, plan scheduled power management with an AVD scaling plan. Review
+[scaling-plan operation](operate.md#scaling-plans) before enabling it.
+
 ## FSLogix SKU availability in the Portal
 
 Both the standard and automated host-pool Portal forms use the same Azure Files SKU availability
@@ -136,7 +139,7 @@ For AVD Private Link, follow Microsoft's [provider registration and setup](https
 For Azure NetApp Files, register `Microsoft.NetApp` and, when needed for shared AD, the
 `ANFSharedAD` feature; see [NetApp provider registration](https://learn.microsoft.com/azure/azure-netapp-files/azure-netapp-files-register)
 and [shared AD](https://learn.microsoft.com/azure/azure-netapp-files/create-active-directory-connections#shared_ad).
-Use the [Networking guide](../../../deployments/networking/README.md) for VNets, routing, peering, and DNS.
+Use the [Networking guide](../networking/plan.md) for VNets, routing, peering, and DNS.
 
 For confidential VM customer-managed keys, provision the Confidential VM Orchestrator enterprise
 application and pass its tenant-specific object ID as `confidentialVMOrchestratorObjectId`:

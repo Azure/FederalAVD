@@ -28,7 +28,7 @@ without Cloud Cache, or use unsharded Cloud Cache. Parameter-file and policy gua
 unsupported OSS requests explicitly. Entra Domain Services OSS is untested in a live deployment. See
 [Cloud Cache and sharding](../plan/architecture.md#cloud-cache-and-sharding) for the sharding compatibility check
 and how additional-host and replacer deployments derive it. See
-[the OSS identity boundary](features.md#object-specific-settings-and-session-host-identity).
+[the OSS identity boundary](../plan/fslogix-architecture.md#object-specific-settings-and-session-host-identity).
 
 The [Image Validation parameter reference](../../deployments/add-ons/imageValidation/README.md#parameters)
 covers explicit resource names, existing image-version and credentials inputs,

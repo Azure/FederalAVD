@@ -7,6 +7,13 @@ Reference pages: **Parameters** · [Artifact contract](reference-artifact-contra
 This reference lists the Image Management Bicep parameters and subscription deployment outputs.
 Defaults below apply to direct deployments; the Portal form can select different values.
 
+## VM Applications
+
+Artifact upload, VM Application publication, assignment, and convergence are separate steps.
+Published versions are immutable and can be assigned in order to supported session hosts.
+See [VM Applications](vm-applications.md) for versioning, managed identities, assignment,
+failure handling, and air-gapped considerations.
+
 ## Parameters
 
 | Parameter | Type | Default | Allowed / limits | Description |

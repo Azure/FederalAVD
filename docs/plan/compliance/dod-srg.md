@@ -37,6 +37,8 @@ universal requirement for every government workload.
 >
 > **Unsupported configurations:** If the required isolation cannot be provided, consult the AO and cloud provider about approved alternatives. Do not assume that cost or an internal risk acceptance overrides the platform authorization's conditions.
 
+IL5 compute isolation requirements come from [Microsoft's IL5 isolation guidance](https://learn.microsoft.com/azure/azure-government/documentation-government-impact-level-5) and your authorizing official; FederalAVD doesn't grant or imply an exception.
+
 | Requirement | Implementation | Type | Parameter / Feature |
 | --- | --- | --- | --- |
 | Compute isolation — dedicated physical hosts (US Gov AZ/TX/VA) | Standard session hosts can use pre-provisioned Azure Dedicated Host(s) or a Dedicated Host Group. Verify the selected host SKU, region, and placement. | Configurable | `dedicatedHostResourceId` or `dedicatedHostGroupResourceId` |

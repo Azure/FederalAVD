@@ -37,7 +37,7 @@ object IDs. With session-host FSLogix configuration enabled, nonempty OSS groups
 joined hosts and rejects OSS. Set `fslogixShardOptions` to the existing Azure Files mode in
 parameter files; its default is `None`. This does not migrate data, resize accounts,
 or convert legacy/v2 storage. See [Cloud Cache and sharding](../../plan/architecture.md#cloud-cache-and-sharding),
-[the OSS identity boundary](../../reference/features.md#object-specific-settings-and-session-host-identity),
+[the OSS identity boundary](../../plan/fslogix-architecture.md#object-specific-settings-and-session-host-identity),
 and [consumer contract](../../plan/architecture.md#consumer-contract-and-consistency).
 
 The FSLogix container-size default is 30,000 MB, but the Portal preserves an existing

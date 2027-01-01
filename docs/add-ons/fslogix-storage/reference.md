@@ -5,7 +5,7 @@
 
 ## Portal defaults
 
-The Template Spec uses `Standard` for `fslogixProfileStorageTier`, `Legacy` for `fslogixProfileStorageBillingModel`, `Standard_B2s` for `deploymentVirtualMachineSize`, and Private backup connectivity. The Portal uses Premium, ProvisionedV2, and Standard_D2ads_v5 instead.
+The Template Spec uses `Standard` for `fslogixProfileStorageTier`, `Legacy` for `fslogixProfileStorageBillingModel`, `Standard_B2s` for `deploymentVirtualMachineSize`, and Private backup connectivity. The Portal uses Premium, ProvisionedV2, and Standard_D2ads_v5 (the VM size applies only when a temporary VM is created; Entra ID doesn't use one) instead.
 Direct, PowerShell, and CI/CD deployments must set these explicitly to match the Portal: `fslogixProfileStorageTier`, `fslogixProfileStorageBillingModel`, and `deploymentVirtualMachineSize`.
 
 ## Deployment scope and naming
@@ -27,7 +27,7 @@ Direct, PowerShell, and CI/CD deployments must set these explicitly to match the
 | `deploymentVirtualMachineName` | string | Empty | - | Name override for an add-on-managed helper, or name of the external helper when required and manageDeploymentVirtualMachine is false. |
 | `deploymentVirtualMachineDiskName` | string | Empty | - | Name override for the temporary deployment VM operating system disk. |
 | `deploymentVirtualMachineNicName` | string | Empty | - | Name override for the temporary deployment VM network interface. |
-| `deploymentVirtualMachineSize` | string | `Standard_B2s` | - | Size of the temporary deployment VM. |
+| `deploymentVirtualMachineSize` | string | `Standard_B2s` | - | Size of the temporary deployment VM. Not used with Entra ID; no temporary VM is created. |
 | `domainJoinDeploymentVirtualMachine` | bool | false | - | Domain join the add-on-created deployment VM using the configured domain and credentials. Requires AD DS or Entra Domain Services. Azure NetApp Files retains its automatic domain join. |
 | `deploymentVirtualMachineSubnetResourceId` | string | Empty | - | Conditional. Subnet resource ID required when this add-on creates a temporary deployment VM. Not used for Entra ID storage-account-key authentication or an externally managed deployment VM. |
 | `deploymentVirtualMachineOrganizationalUnitPath` | string | Empty | - | OU path for a domain-joined deployment VM. When empty, uses organizationalUnitPath. |

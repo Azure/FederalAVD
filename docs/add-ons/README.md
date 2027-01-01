@@ -23,7 +23,7 @@ For the overall routine, start with [Run FederalAVD after day 1](../operate/READ
 | [**Deploy Additional Session Hosts**](session-hosts/README.md) | Deploys additional VMs into an existing host pool without modifying host pool infrastructure | Scaling up capacity in an existing host pool |
 | [**Session Host Policy**](session-host-policy/README.md) | Applies shared application, monitoring, attestation, disk isolation, host encryption, DES, Availability Set, Accelerated Networking, and OS disk sizing policies | Standard or externally managed session hosts in a dedicated VM resource group |
 | [**Run Commands on VMs**](run-commands-on-vms/README.md) | Executes one or more scripts on selected VMs in a resource group via ARM Run Commands | Ad-hoc patching, configuration, or diagnostics on session hosts |
-| [**Update FSLogix Storage Key**](../../deployments/add-ons/updateStorageAccountKeyOnSessionHosts/README.md) | Distributes an existing storage account key to selected session hosts | Environments using Entra ID-only identities with FSLogix key-based auth after an operator changes a key |
+| [**Update FSLogix Storage Key**](update-storage-account-key-on-session-hosts/README.md) | Distributes an existing storage account key to selected session hosts | Environments using Entra ID-only identities with FSLogix key-based auth after an operator changes a key |
 
 ---
 
