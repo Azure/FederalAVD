@@ -1,5 +1,7 @@
 # FederalAVD
 
+[![Validate Contributions](https://github.com/Azure/FederalAVD/actions/workflows/validate-contributions.yml/badge.svg?branch=main)](https://github.com/Azure/FederalAVD/actions/workflows/validate-contributions.yml)
+
 ![FederalAVD secure, mission-ready virtual desktops banner](docs/images/federalavd-banner.jpg)
 
 **FederalAVD** is an open-source deployment and automation solution for Azure Virtual Desktop (AVD) in Azure Commercial and supported US Government clouds.
