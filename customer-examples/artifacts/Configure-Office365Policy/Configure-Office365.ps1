@@ -82,13 +82,32 @@
     content is not cleaned up by these preferences; see Microsoft's resync guidance.
 
 .PARAMETER OutlookAlwaysEnabledAddins
+    Compatibility shortcut for OutlookManagedAddins with every ProgID set to REG_SZ '1'.
+    A nonempty array replaces the local managed list. Cannot combine with
+    OutlookManagedAddins or a state other than Enabled. Empty/omitted preserves it.
+
+.PARAMETER OutlookManagedAddins
     Classic Outlook 'List of managed add-ins' (L_ListOfManagedAddins), User policy.
-    Optional array of exact COM add-in ProgIDs. Each supplied ProgID is written as
-    REG_SZ '1' (always enabled), and policyon is written as REG_DWORD 1. Omitted
-    or empty preserves the list. Other entries are preserved; omission on a later
-    run does not remove a previously configured ProgID. This does not install an
-    add-in or guarantee it can load; crashes and load failures require correction.
-    This setting does not configure 'Block all unmanaged add-ins'.
+    Array of single-entry hashtables mapping exact COM add-in ProgIDs to 0 (blocked),
+    1 (always enabled), or 2 (user configurable, exempt from the unmanaged block).
+    Enabled replaces the local list with delete-all followed by REG_SZ entries.
+    No policyon is emitted: owner-approved exception follows the tested editor.
+    Does not install add-ins or guarantee loading; crashes/failures need correction.
+
+.PARAMETER OutlookManagedAddinsState
+    Enabled (default) replaces a nonempty supplied list; empty/omitted preserves it.
+    Unchanged preserves the list. Disabled writes only a delete-all directive.
+    NotConfigured removes this key's entries from User Registry.pol, including
+    any prior directive or policyon; policy refresh releases local management.
+    Supplied entries with Disabled, NotConfigured or Unchanged are rejected.
+    These states do not change the independent Block all unmanaged add-ins policy.
+
+.PARAMETER OutlookBlockUnmanagedAddins
+    'Block all unmanaged add-ins' (L_BlockAllUnmanagedAddins), User policy.
+    Unchanged (default) performs no write/removal. Enabled writes restricttolist
+    DWORD 1, Disabled writes 0, NotConfigured removes the local managed value.
+    Enabled blocks every COM add-in except managed entries set to 1 or 2.
+    With no permitted managed entries, all COM add-ins are blocked.
 
 .PARAMETER SkypePasswordStorage
     Skype for Business 'Allow storage of user passwords' (L_PolicySavePassword),
@@ -103,6 +122,12 @@
 .EXAMPLE
     .\Configure-Office365.ps1 -OutlookAlwaysEnabledAddins @('Vendor.ProductAddin')
     Set the named classic Outlook COM add-in to always enabled in User policy.
+.EXAMPLE
+    .\Configure-Office365.ps1 -OutlookManagedAddins @(@{'Vendor.Required'=1}, @{'Vendor.Blocked'=0}, @{'Vendor.Optional'=2}) -OutlookBlockUnmanagedAddins Enabled
+    Replace the managed list and block all other classic Outlook COM add-ins.
+.EXAMPLE
+    .\Configure-Office365.ps1 -OutlookManagedAddinsState NotConfigured -OutlookBlockUnmanagedAddins NotConfigured
+    Remove both local Outlook add-in policies; other Office settings still apply.
 .EXAMPLE
     .\Configure-Office365.ps1 -SkypePasswordStorage Disabled
     Prevent Skype for Business from storing passwords, subject to server provisioning.
@@ -125,6 +150,9 @@
     Does not run gpupdate. Validate effective policy and Outlook after startup/sign-in.
     Domain/MDM policy can override local settings. WhatIf returns before all writes.
     Evidence: bundled Office/Outlook ADMX and matching ADML; Microsoft references below.
+    Managed-list exception: editor observed on Windows build 26300.10191 and
+    Microsoft 365 Apps x64 16.0.20827.20002; see README for evidence and limits.
+    Script-generated policy and unmanaged blocking require representative live testing.
     See README.md for ADMX/ADML evidence, registry mappings and validation guidance.
 .LINK
     README.md
@@ -157,6 +185,14 @@ param (
     [int]$CalendarWindowMonths = 1,
 
     [string[]]$OutlookAlwaysEnabledAddins = @(),
+
+    [hashtable[]]$OutlookManagedAddins = @(),
+
+    [ValidateSet('Enabled', 'Disabled', 'Unchanged', 'NotConfigured')]
+    [string]$OutlookManagedAddinsState = 'Enabled',
+
+    [ValidateSet('Enabled', 'Disabled', 'Unchanged', 'NotConfigured')]
+    [string]$OutlookBlockUnmanagedAddins = 'Unchanged',
 
     [ValidateSet('Enabled', 'Disabled', 'Unchanged', 'NotConfigured')]
     [string]$SkypePasswordStorage = 'Unchanged'
@@ -780,7 +816,15 @@ function Invoke-PolicyUpdate {
         $existing = Read-PRegFile -Path $polPath
 
         foreach ($q in $scope.Queue) {
-            Set-PRegEntry -Entries $existing -Key $q.Key -Name $q.Name -Type $q.Type -Data $q.Data
+            if ($q.RemoveKeyConfiguration) {
+                # Not Configured removes policy records, rather than retaining a delete-all.
+                foreach ($entry in @($existing | Where-Object { $_.Key -ieq $q.Key })) {
+                    $null = $existing.Remove($entry)
+                }
+            }
+            else {
+                Set-PRegEntry -Entries $existing -Key $q.Key -Name $q.Name -Type $q.Type -Data $q.Data
+            }
         }
 
         Write-Verbose "RegistryPol: Writing $($existing.Count) entries to '$polPath'."
@@ -923,6 +967,13 @@ if ($PSBoundParameters.ContainsKey('CalendarWindowMonths') -and $CalendarWindowS
     throw 'CalendarWindowMonths requires CalendarWindowScope PrimaryCalendar or AllCalendars.'
 }
 $addinNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+$managedAddinEntries = [Collections.Generic.List[hashtable]]::new()
+if ($OutlookAlwaysEnabledAddins.Count -gt 0 -and $OutlookManagedAddins.Count -gt 0) {
+    throw 'Use OutlookManagedAddins or OutlookAlwaysEnabledAddins, not both.'
+}
+if (($OutlookAlwaysEnabledAddins.Count -gt 0 -or $OutlookManagedAddins.Count -gt 0) -and $OutlookManagedAddinsState -ne 'Enabled') {
+    throw 'OutlookManagedAddins and OutlookAlwaysEnabledAddins require OutlookManagedAddinsState Enabled.'
+}
 foreach ($addin in $OutlookAlwaysEnabledAddins) {
     if ([string]::IsNullOrWhiteSpace($addin) -or $addin -ne $addin.Trim() -or
         $addin -match '[\\\x00-\x1f]' -or $addin.StartsWith('**') -or $addin -ieq 'policyon') {
@@ -931,6 +982,25 @@ foreach ($addin in $OutlookAlwaysEnabledAddins) {
     if (-not $addinNames.Add($addin)) {
         throw "OutlookAlwaysEnabledAddins contains a duplicate ProgID: '$addin'."
     }
+    $managedAddinEntries.Add(@{ ProgID = $addin; Value = '1' })
+}
+foreach ($item in $OutlookManagedAddins) {
+    if ($null -eq $item -or $item.Count -ne 1) {
+        throw 'OutlookManagedAddins requires an array of single-ProgID hashtables.'
+    }
+    $addin = @($item.Keys)[0]
+    if ($addin -isnot [string] -or [string]::IsNullOrWhiteSpace($addin) -or $addin -ne $addin.Trim() -or
+        $addin -match '[\\\x00-\x1f]' -or $addin.StartsWith('**') -or $addin -ieq 'policyon') {
+        throw 'OutlookManagedAddins requires nonempty ProgIDs without surrounding whitespace or registry separators; policyon and ** names are reserved.'
+    }
+    $value = $item[$addin]
+    if (($value -isnot [string] -and $value -isnot [int] -and $value -isnot [long]) -or [string]$value -notmatch '^[012]$') {
+        throw "OutlookManagedAddins requires 0, 1 or 2 for '$addin'."
+    }
+    if (-not $addinNames.Add($addin)) {
+        throw "OutlookManagedAddins contains a duplicate ProgID: '$addin'."
+    }
+    $managedAddinEntries.Add(@{ ProgID = $addin; Value = [string]$value })
 }
 if (-not $PSCmdlet.ShouldProcess('Local Office policy, administrative templates, and Default User preferences', 'Apply Office image configuration')) {
     return
@@ -1007,15 +1077,30 @@ If ($EmailCacheTime -eq 'All') { $SyncWindowSetting = 0; $SyncWindowSettingDays 
     If ($null -ne $SyncWindowSettingDays) {
         Set-PolicyRegistryValue -Scope User -RegistryKeyPath 'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode' -RegistryValue 'SyncWindowSettingDays' -RegistryType DWORD -RegistryData $SyncWindowSettingDays
     }
-    if ($OutlookAlwaysEnabledAddins.Count -gt 0) {
-        # Outlook List of managed add-ins: user policy, REG_SZ 1 means always enabled.
+    $addinKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList'
+    if ($OutlookManagedAddinsState -eq 'NotConfigured') {
+        Write-Log -Message 'Removing the local Outlook managed add-in list configuration.'
+        $script:_PolQueue.Add(@{ Scope = 'User'; Key = $addinKey; RemoveKeyConfiguration = $true })
+    }
+    elseif ($OutlookManagedAddinsState -eq 'Disabled' -or $managedAddinEntries.Count -gt 0) {
+        # L_ListOfManagedAddins: owner-approved editor encoding, no ADMX policyon=1.
+        # REG_SZ 0/1/2 means blocked/always enabled/user configurable. See README evidence.
         # https://learn.microsoft.com/en-us/office/troubleshoot/office-suite-issues/office-add-in-not-loaded
-        $addinKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList'
-        Write-Log -Message "Configuring $($OutlookAlwaysEnabledAddins.Count) always-enabled Outlook COM add-in(s)."
-        Set-PolicyRegistryValue -Scope User -RegistryKeyPath $addinKey -RegistryValue 'policyon' -RegistryType DWORD -RegistryData 1
-        foreach ($addin in $OutlookAlwaysEnabledAddins) {
-            Set-PolicyRegistryValue -Scope User -RegistryKeyPath $addinKey -RegistryValue $addin -RegistryType String -RegistryData '1'
+        Write-Log -Message "Replacing the local Outlook managed add-in list ($($managedAddinEntries.Count) entries)."
+        Clear-PolicyRegistryKeyValues -Scope User -RegistryKeyPath $addinKey
+        foreach ($addin in $managedAddinEntries) {
+            Set-PolicyRegistryValue -Scope User -RegistryKeyPath $addinKey -RegistryValue $addin.ProgID -RegistryType String -RegistryData $addin.Value
         }
+    }
+    # L_BlockAllUnmanagedAddins: User DWORD 1 blocks unlisted COM add-ins; 0 permits them.
+    # https://learn.microsoft.com/office/troubleshoot/office-suite-issues/office-add-in-not-loaded
+    $resiliencyKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency'
+    if ($OutlookBlockUnmanagedAddins -eq 'NotConfigured') {
+        Remove-PolicyRegistryValue -Scope User -RegistryKeyPath $resiliencyKey -RegistryValue 'restricttolist'
+    }
+    elseif ($OutlookBlockUnmanagedAddins -ne 'Unchanged') {
+        $restrictToList = if ($OutlookBlockUnmanagedAddins -eq 'Enabled') { 1 } else { 0 }
+        Set-PolicyRegistryValue -Scope User -RegistryKeyPath $resiliencyKey -RegistryValue 'restricttolist' -RegistryType DWORD -RegistryData $restrictToList
     }
     # --- Computer scope policies via Group Policy ---
     Write-Log -Message "Configuring Office 365 Computer scope policies via Group Policy."

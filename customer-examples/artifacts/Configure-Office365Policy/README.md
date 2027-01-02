@@ -20,6 +20,9 @@ architecture/channel selection and FSLogix configuration remain separate prerequ
 | `CalendarWindowScope` | `PrimaryCalendar` | `Disabled` writes 0, `PrimaryCalendar` writes 1, `AllCalendars` writes 2; `Unchanged` preserves both calendar preferences; `NotConfigured` removes both from Default User. |
 | `CalendarWindowMonths` | `1` | Integer: `1`, `3`, `6`, `12`. Written only for active `PrimaryCalendar` or `AllCalendars` scope. |
 | `OutlookAlwaysEnabledAddins` | Empty | Exact classic Outlook COM add-in ProgIDs to set to **always enabled** in User policy. Omitted or empty leaves the list unchanged. |
+| `OutlookManagedAddins` | Empty | Array of single-ProgID objects with values `0` (blocked), `1` (always enabled), or `2` (user configurable). A nonempty enabled list replaces the entire local list. |
+| `OutlookManagedAddinsState` | `Enabled` | `Enabled` applies a nonempty list; empty preserves it. `Unchanged` preserves it. `Disabled` stages delete-all only. `NotConfigured` removes the list's records from User Registry.pol. |
+| `OutlookBlockUnmanagedAddins` | `Unchanged` | Independent User policy: `Enabled` writes DWORD `1`, `Disabled` writes `0`, `NotConfigured` stages removal. Default performs **no write or removal**. |
 | `SkypePasswordStorage` | `Unchanged` | Skype for Business Computer policy: `Enabled` permits password storage, `Disabled` prevents it, and `NotConfigured` removes the local value. |
 
 `Unchanged` means no write, not removal. `NotConfigured` removes managed values, not other
@@ -39,13 +42,31 @@ Calendar preferences seed new Windows profiles only. Existing users and FSLogix 
 not updated by these Default User writes or removals. Email policy targets classic Outlook,
 not new Outlook for Windows.
 
-### Always-enable Outlook COM add-ins
+### Manage Outlook COM add-ins
 
-Use `OutlookAlwaysEnabledAddins` for required, installed COM add-ins in classic Outlook.
-The bundled Outlook ADMX calls this User policy **List of managed add-ins**; `1` means
-always enabled. This artifact adds or updates the named entries and preserves other entries
-already in local User Registry.pol. A later run that omits a ProgID does not remove it.
-Manage removal through the owning Group Policy process; do not assume an empty array resets it.
+Use `OutlookManagedAddins` for installed COM add-ins in classic Outlook. Each object contains
+one exact ProgID and a value: `0` always blocked, `1` always enabled, or `2` user configurable.
+Value `2` exempts the entry from **Block all unmanaged add-ins** without forcing it on.
+`OutlookAlwaysEnabledAddins` remains an all-`1` compatibility shortcut; do not supply both
+list parameters. Duplicate ProgIDs, reserved directive names, invalid values, and entries
+combined with a state other than `Enabled` fail before any writes, including `-WhatIf`.
+
+A nonempty enabled list **replaces**, rather than merges, the entire local AddinList:
+delete-all first, then the supplied REG_SZ entries. Previously listed entries and any
+`policyon` value are removed. Include every entry you intend to retain. Omitted/empty lists
+preserve existing configuration; they are not resets.
+
+`Disabled` leaves only a delete-all directive for this key. `NotConfigured` removes all of
+this key's records from User Registry.pol, including prior deletion directives, without
+staging a new directive. Both require policy refresh before evaluating effective user
+values. Neither changes **Block all unmanaged add-ins**, nor forces add-ins to load.
+These operations do not alter other local policy keys. Other Office defaults still apply;
+use their existing `Unchanged` options when appropriate.
+
+`OutlookBlockUnmanagedAddins` is independent and does nothing by default, even during a list
+reset. Enabling it blocks every COM add-in except list entries set to `1` or `2`. With no
+permitted entries, **all COM add-ins are blocked**, including when the list is Disabled or
+Not Configured. Explicitly disable or remove the block policy if that is your intent.
 
 Find each exact ProgID on a machine where the add-in is installed, under
 `HKCU\SOFTWARE\Microsoft\Office\Outlook\Addins` or
@@ -54,15 +75,65 @@ appropriate. Use the actual subkey name, not the friendly display name.
 
 The policy applies to users through local User Registry.pol, not a machine-scoped Office
 policy or Default User preference. Domain or MDM policy can override local policy. This
-setting does not install an add-in, change **Block all unmanaged add-ins**, guarantee
+managed-list setting does not install an add-in, guarantee
 successful loading, or suppress every warning. Microsoft notes that Outlook may still
 disable an add-in that crashes or fails to load. A slow add-in can continue to degrade
 performance. Test with the target Outlook and add-in versions after policy refresh and
-Outlook restart; user-visible behavior is untested in a live deployment.
+Outlook restart. Script-generated behavior is untested in a live deployment; the editor
+evidence below is not an image-build or deployed-session-host test.
 
 See Microsoft's [support for keeping add-ins enabled](https://learn.microsoft.com/office/vba/outlook/concepts/getting-started/support-for-keeping-add-ins-enabled)
 and [classic Outlook add-in warnings](https://support.microsoft.com/outlook/outlook-add-in-warnings).
 New Outlook does not support COM add-ins.
+
+#### Policy evidence and approved exception
+
+Both the locally installed and bundled `outlk16.admx` / English `outlk16.adml` identify
+**User Configuration > Administrative Templates > Microsoft Outlook 2016 > Miscellaneous**:
+
+| Policy | Mapping and source behavior |
+| --- | --- |
+| `L_ListOfManagedAddins` | `software\policies\microsoft\office\16.0\outlook\resiliency\addinlist`; explicit-value list of REG_SZ ProgIDs. ADMX also declares enabled `policyon` DWORD `1` and deletion of `policyon` on Disabled. ADML says Disabled/unconfigured deletes the list. |
+| `L_BlockAllUnmanagedAddins` | `software\policies\microsoft\office\16.0\outlook\resiliency`, `restricttolist` DWORD: enabled `1`, disabled `0`. |
+
+[Microsoft's administrator control reference](https://learn.microsoft.com/office/vba/outlook/concepts/getting-started/support-for-keeping-add-ins-enabled)
+corroborates the ProgID strings, `0`/`1`/`2` meanings, deletion when disabled/unconfigured,
+and crash/load-failure limits.
+[Microsoft's troubleshooting reference](https://learn.microsoft.com/office/troubleshoot/office-suite-issues/office-add-in-not-loaded)
+corroborates `RestrictToList=1` and blocking all add-ins when no permitted list entries exist.
+Neither reference requires `policyon`. Both ADMX policies declare historical
+`SUPPORTED_Windows7`; this is not a current supported-edition/build guarantee.
+
+On 2027-01-02 the owner explicitly approved following the observed Local Group Policy Editor
+encoding within the tested scope, despite the ADMX `policyon=1` declaration. Read-only
+Registry.pol and effective-current-user registry captures established:
+
+| Editor state | User Registry.pol evidence | Effective registry and owner-reported classic Outlook result |
+| --- | --- | --- |
+| Enabled | REG_SZ `**delvals.` with space + NUL, followed by `TeamsAddin.FastConnect="1"` and `Microsoft.VbaAddinForOutlook.1="0"`; **no `policyon`**. | The same two values were present; Outlook reflected the owner's configured test. |
+| Disabled | Only REG_SZ `**delvals.` with space + NUL (192-byte file). | AddinList key absent; owner reported all add-ins enabled after relaunching classic Outlook. |
+| Not Configured, after re-enabling the list | Header-only Registry.pol (8 bytes, zero records). | AddinList key absent; owner reported all add-ins available after relaunch. |
+
+The test system reported Windows Enterprise, display version `26H2`, build `26300.10191`,
+and Microsoft 365 Apps x64 `16.0.20827.20002`. Its registry ProductName reported
+`Windows 10 Enterprise`; the build/version are recorded rather than inferring a marketing
+release from that label. Local and bundled template files have different hashes, but these
+two policy declarations and explanation texts match.
+
+The script intentionally follows the observed list encoding, not the ADMX enabledList.
+Disabled and Not Configured are distinct persisted states despite the same observed client
+outcome. The mechanism that cleaned effective values on Not Configured was not traced;
+do not assume simply deleting arbitrary policy files or registry values is equivalent.
+The approved exception does not establish behavior on other Windows/Office versions,
+domain/MDM combinations, or existing FSLogix profiles. Value `2`, unmanaged blocking, and
+script-generated transitions still require live validation. No local policy was changed
+by the read-only capture commands.
+
+Before rollout, test script-generated Enabled -> Disabled -> Enabled -> NotConfigured
+transitions on the target Windows/Office build with an installed add-in. Refresh User policy,
+inspect effective HKCU values, restart classic Outlook, and verify blocked, always-enabled
+and user-configurable entries. Separately test the unmanaged block enabled, disabled and
+removed, including the empty-list case, and verify unrelated policies are retained.
 
 ### Skype for Business password storage
 
@@ -118,6 +189,35 @@ For an image-build customization, pass PowerShell array syntax in the `arguments
 ```powershell
 .\Configure-Office365.ps1 -SkypePasswordStorage Disabled
 ```
+
+### Configure a managed list and block unlisted add-ins
+
+Run from the artifact folder on the target VM:
+
+```powershell
+.\Configure-Office365.ps1 -OutlookManagedAddins @(@{'<Required.ProgID>'=1}, @{'<Blocked.ProgID>'=0}, @{'<Optional.ProgID>'=2}) -OutlookBlockUnmanagedAddins Enabled
+```
+
+For a Portal customization `arguments` field, use the same array of single-entry objects:
+
+```text
+-OutlookManagedAddins @(@{'<Required.ProgID>'=1},@{'<Blocked.ProgID>'=0},@{'<Optional.ProgID>'=2}) -OutlookBlockUnmanagedAddins Enabled
+```
+
+For an image-build parameter file:
+
+```json
+"arguments": "-OutlookManagedAddins @(@{'<Required.ProgID>'=1},@{'<Blocked.ProgID>'=0},@{'<Optional.ProgID>'=2}) -OutlookBlockUnmanagedAddins Enabled"
+```
+
+To release both local policies without changing configurable cache/update settings:
+
+```powershell
+.\Configure-Office365.ps1 -AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged -OutlookManagedAddinsState NotConfigured -OutlookBlockUnmanagedAddins NotConfigured
+```
+
+For a Disabled-style list reset, use `-OutlookManagedAddinsState Disabled`. Omit the block
+parameter to preserve its existing setting. Fixed Office policies are still staged.
 
 ### Preserve Configurable Values
 
@@ -238,8 +338,11 @@ HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode
 
 ```text
 HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList
-  policyon:      REG_DWORD 1       (when one or more ProgIDs are supplied)
-  <addin ProgID>: REG_SZ    "1"    (always enabled)
+  <addin ProgID>: REG_SZ "0", "1", or "2"
+  (no policyon; approved editor-behavior exception)
+
+HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency
+  restricttolist: REG_DWORD 1 or 0 (only when explicitly Enabled or Disabled)
 ```
 
 ### Outlook calendar sync (NOT policy path — written to Default User hive)
@@ -395,7 +498,8 @@ gpresult /h C:\Temp\gpresult.html
 Policy evidence is the bundled `office16.admx` / `outlk16.admx` and matching English ADML:
 `L_EnableAutomaticUpdates`, `L_HideUpdateNotifications`, `L_HideEnableDisableUpdates`,
 `L_OfficeInsiderUserExperience`, `L_ConfigureCachedExchangeMode` and
-`L_CachedExchangeModeSyncSlider`. Registry values managed here are DWORDs. Historical template
+`L_CachedExchangeModeSyncSlider`, `L_ListOfManagedAddins`, and `L_BlockAllUnmanagedAddins`.
+Managed add-in entries are strings; the other ADMX-backed values managed here are DWORDs. Historical template
 support labels are not a current Office/Windows support guarantee. Domain/MDM policy can
 override local settings. Validate policy after startup/sign-in and an Office restart, including
 new and existing FSLogix profiles. Hidden update notifications do not hide deadline warnings
