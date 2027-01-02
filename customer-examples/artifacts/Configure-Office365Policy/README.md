@@ -11,6 +11,32 @@ primary-calendar windows. Maintain and redeploy patched images regularly, or use
 maintenance outside active user sessions. Office installation, shared computer activation,
 architecture/channel selection and FSLogix configuration remain separate prerequisites.
 
+### Where the defaults come from
+
+The baseline follows the sample in Microsoft's **Install Office on a custom VHD image**
+documentation for Windows Virtual Desktop (now Azure Virtual Desktop), linked above.
+These are image recommendations adopted by this artifact, not Outlook's native defaults:
+
+| Baseline setting | WVD image documentation and artifact behavior |
+| --- | --- |
+| Automatic Office updates disabled | The article's Office installation XML uses `<Updates Enabled="FALSE"/>`. This artifact applies the same update intent through `AutomaticUpdates Disabled` (`EnableAutomaticUpdates=0`), not by installing Office. |
+| Cached Exchange Mode enabled, one month of mail | The article sets `Enable=1` and `SyncWindowSetting=1`. The artifact defaults `EmailCacheTime` to `1 month` and also writes `SyncWindowSettingDays=0` to clear a previous day-based override. |
+| Primary-calendar window, one month | The article sets `CalendarSyncWindowSetting=1` and `CalendarSyncWindowSettingMonths=1`. These correspond to `CalendarWindowScope PrimaryCalendar` and `CalendarWindowMonths 1`. |
+| Insider option suppressed | The article and artifact set `InsiderSlabBehavior=2`. |
+| Office update UI hidden | The article and artifact set `HideUpdateNotifications=1` and `HideEnableDisableUpdates=1`. |
+
+The values follow the image sample, but the application mechanism is not byte-for-byte
+identical: ADMX-backed User settings use local User Registry.pol rather than only seeding
+Default User. Calendar preferences seed Default User at the product-documented **non-policy**
+path; the image article places them under `Policies`. See
+[the calendar mapping](#outlook-calendar-sync-not-policy-path--written-to-default-user-hive)
+for this intentional difference and the product reference.
+
+Managed add-ins, blocking unmanaged add-ins, and Skype password storage are **optional
+administrator choices**, not part of that WVD image baseline. A default invocation does not
+configure or remove those settings. Select them only for your installed applications and
+approved policy requirements.
+
 ## Parameters
 
 | Parameter | Default | Choices and behavior |
@@ -66,10 +92,57 @@ reset. Enabling it blocks every COM add-in except list entries set to `1` or `2`
 permitted entries, **all COM add-ins are blocked**, including when the list is Disabled or
 Not Configured. Explicitly disable or remove the block policy if that is your intent.
 
-Find each exact ProgID on a machine where the add-in is installed, under
-`HKCU\SOFTWARE\Microsoft\Office\Outlook\Addins` or
-`HKLM\SOFTWARE\Microsoft\Office\Outlook\Addins`. Check the 32-bit registry view if
-appropriate. Use the actual subkey name, not the friendly display name.
+#### Find the add-in names for your policy
+
+On a representative machine where the add-ins are installed, open Registry Editor and inspect
+the following locations for the affected user and machine registrations:
+
+| Registration location | Registry path |
+| --- | --- |
+| Current user, unversioned | `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Office\Outlook\Addins` |
+| Current user, Office 16.0 | `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins` |
+| Machine, unversioned | `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Office\Outlook\Addins` |
+| Machine, Office 16.0 | `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins` |
+
+Use each add-in's **subkey name (ProgID)**, not its `FriendlyName` or Outlook display name.
+Preserve its spelling and capitalization. Registration locations vary by add-in and installer;
+both versioned and unversioned current-user paths were observed on the owner's test machine.
+Microsoft's [managed add-in reference](https://learn.microsoft.com/office/vba/outlook/concepts/getting-started/support-for-keeping-add-ins-enabled)
+lists the unversioned discovery paths; do not treat them as an exhaustive inventory.
+The managed-policy destination remains `Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList`.
+
+Registration scope and policy scope are different: an HKLM registration makes an add-in
+available machine-wide, while this **User** policy controls that ProgID for the users receiving
+the policy. Microsoft's managed-add-in documentation explicitly lists both HKLM and HKCU as
+ProgID sources; it does not limit management to per-user installations. The script does not
+rewrite the installation's HKLM registration. No add-ins were found at either HKLM location
+in either registry view on the owner's test machine, so enforcement against a machine-registered
+add-in remains untested here.
+
+Alternatively, run these read-only commands on that machine as the affected user. On
+64-bit Windows, inspect both views, especially for 32-bit Office:
+
+```powershell
+reg query "HKCU\SOFTWARE\Microsoft\Office\Outlook\Addins" /reg:64
+reg query "HKCU\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins" /reg:64
+reg query "HKLM\SOFTWARE\Microsoft\Office\Outlook\Addins" /reg:64
+reg query "HKLM\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins" /reg:64
+reg query "HKCU\SOFTWARE\Microsoft\Office\Outlook\Addins" /reg:32
+reg query "HKCU\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins" /reg:32
+reg query "HKLM\SOFTWARE\Microsoft\Office\Outlook\Addins" /reg:32
+reg query "HKLM\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins" /reg:32
+```
+
+A missing key means no registration at that location/view; check the other location and
+the add-in installation. On 32-bit Windows use `/reg:32` only. `HKCU` belongs to the account
+running the command, so a different administrator account may not show the user's add-ins.
+Do not use `LoadBehavior` or the registration's default value as the managed-policy value.
+
+For example, if the subkey is `Vendor.Required`, put `@{'Vendor.Required'=1}` in
+`OutlookManagedAddins`; choose `0` to block it or `2` to leave it user configurable.
+Copy the example artifact to `customer\artifacts\Configure-Office365Policy` before
+customizing it, and include the complete desired list on every replacement. Verify the
+installed add-in and resulting policy on the target Office architecture before rollout.
 
 The policy applies to users through local User Registry.pol, not a machine-scoped Office
 policy or Default User preference. Domain or MDM policy can override local policy. This
