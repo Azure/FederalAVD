@@ -1,128 +1,88 @@
-﻿# Example Artifact Packages
+[FederalAVD](../../README.md) › Example artifacts
+[How artifacts work](../../docs/solutions/image-management/artifacts.md)
 
-Ready-to-use reference packages for common software and configuration tasks.
-**These are not used automatically.** Copy the folders you want into `customer/artifacts/`
-before running `Update-ImageArtifacts.ps1`.
+# Example artifacts
 
-## Workflow
+Copy only selected folders into `customer/artifacts/`, customize them there, stage their
+payloads, and run `deployments/Update-ImageArtifacts.ps1`. They are **not applied automatically**.
+Do not copy all packages or transfer an unreviewed installer bundle.
+See [the execution contract](../../docs/solutions/image-management/reference-artifact-contract.md)
+for literal PowerShell `arguments`, success codes and identity requirements.
 
-### 1. Copy artifact folders
+“Image” below means an image-build customization; “Host” means session-host customization.
+“Staged” means no public runtime download is needed when the complete approved package is present,
+not that the application can operate without cloud connectivity. See each package's prerequisites.
+Use VM Applications only for independently installable/removable software, not policy packages.
 
-Copy each package folder you want into `customer/artifacts/`:
+## Policy and configuration
 
-```powershell
-# Copy a single package
-Copy-Item -Recurse -Path "customer-examples\artifacts\Google-Chrome-Enterprise" `
-          -Destination "customer\artifacts\"
+| Artifact | What it does | Runs in | Internet needed | Key parameters |
+| --- | --- | --- | --- | --- |
+| [Configure-AVDSessionHostPolicy](Configure-AVDSessionHostPolicy/) | Session, redirection, security and graphics policy | Image / Host | No; bundled templates | `MaxIdleTime`, `RemoteAppShell` |
+| [Configure-ChromePolicy](Configure-ChromePolicy/) | Chrome policies and client-certificate selection | Image / Host | No; staged templates | `DeveloperTools`, `ResetPolicy`, `AutoSelectCertificateForUrls` |
+| [Configure-DesktopBackground](Configure-DesktopBackground/) | Default desktop wallpaper | Image / Host | No; staged image | `ImageFile` |
+| [Configure-DNSClientPolicy](Configure-DNSClientPolicy/) | DNS suffix policies | Image / Host | No | `SuffixSearchList`, `Suffixes` |
+| [Configure-DotNetStrongNameValidation](Configure-DotNetStrongNameValidation/) | .NET strong-name validation configuration | Image / Host | No | None |
+| [Configure-EdgePolicy](Configure-EdgePolicy/) | Edge policies and client-certificate selection | Image / Host | No; staged templates | `ManagedSearchEngines`, `ResetPolicy` |
+| [Configure-LocalServiceAccount](Configure-LocalServiceAccount/) | Local account using a Key Vault secret | Host preferred | Key Vault connectivity | `AccountName`, `KeyVaultUri`, `SecretName` |
+| [Configure-Office365Policy](Configure-Office365Policy/) | Office image defaults and optional classic Outlook COM add-in management | Image / Host | No; bundled templates | `EmailCacheTime`, `OutlookManagedAddins`, `OutlookBlockUnmanagedAddins` |
+| [Configure-OneDrivePinnedFolders](Configure-OneDrivePinnedFolders/) | Per-user folder-pinning task | Image / Host | OneDrive runtime connectivity | `Folders`, `WaitTimeoutSeconds` |
+| [Configure-OneDrivePolicy](Configure-OneDrivePolicy/) | KFM, tenant allowlist and disk thresholds | Image VDI / Host | No to configure; OneDrive at runtime | `TenantId`, `RemoteAppShell`, `ResetPolicy` |
+| [Configure-PointAndPrintPolicy](Configure-PointAndPrintPolicy/) | Print-driver and approved-server policy | Image / Host | No | `ApprovedServers`, `RestrictDriverInstallationToAdministrators` |
+| Configure-SecureNetworkProtocols | Legacy-protocol and cipher configuration; README coming (PR-9c) | Image / Host | Review before use | `EnableFipsMode`, `ConfigureCipherSuites` |
+| [Configure-WindowsTimePolicy](Configure-WindowsTimePolicy/) | NTP client policy | Image / Host | Approved time-source connectivity | `Peers`, `Reset` |
+| [Configure-WindowsUpdatePolicy](Configure-WindowsUpdatePolicy/) | Windows Update policy | Image / Host | Approved update-source connectivity | `DisableUpdates`, `ScheduledInstallDay` |
 
-# Or copy all packages at once
-Copy-Item -Recurse -Path "customer-examples\artifacts\*" -Destination "customer\artifacts\"
-```
+## Applications
 
-### 2. Copy and edit downloads.json
+| Artifact | What it does | Runs in | Internet needed | Key parameters |
+| --- | --- | --- | --- | --- |
+| [7-Zip](7-Zip/) | Archiver | Image / Host / VM Application | Staged installer | `DeploymentType`, `SuccessExitCodes` |
+| [Adobe-Acrobat-Reader-DC](Adobe-Acrobat-Reader-DC/) | PDF reader | Image / Host / VM Application | Staged installer | `DeploymentType`, `DisableUpdates` |
+| [BuiltIn-UWP-Apps](BuiltIn-UWP-Apps/) | Provision selected Windows apps | Image / Host | Complete staged app/dependency set | `InstallMissing` |
+| [Git-for-Windows](Git-for-Windows/) | Git client | Image / Host / VM Application | Staged installer | `DeploymentType` |
+| [Google-Chrome-Enterprise](Google-Chrome-Enterprise/) | x64 Chrome MSI | Image / Host / VM Application | Staged installer | `DeploymentType`, `DisableUpdates`, `SuccessExitCodes` |
+| [Microsoft-AVD-Multimedia-Redirection](Microsoft-AVD-Multimedia-Redirection/) | Redirection service/extensions; Azure Commercial only | Image / Host | Staged installer; service prerequisites | `InstallEdgeExtension`, `InstallChromeExtension` |
+| [Microsoft-AzCLI](Microsoft-AzCLI/) | Azure CLI | Image / Host / VM Application | Staged installer | `DeploymentType` |
+| [Microsoft-Edge-Enterprise](Microsoft-Edge-Enterprise/) | Edge MSI | Image / Host / VM Application | Staged installer | `DeploymentType`, `DisableUpdates` |
+| [Microsoft-FSLogix](Microsoft-FSLogix/) | FSLogix Apps | Image / Host | Staged installer | `SuccessExitCodes` |
+| [Microsoft-Power-BI-Desktop](Microsoft-Power-BI-Desktop/) | Power BI Desktop | Image / Host / VM Application | Staged installer | `DeploymentType` |
+| [Microsoft-PowerShell-7](Microsoft-PowerShell-7/) | PowerShell 7 | Image / Host / VM Application | Staged installer | `DeploymentType` |
+| [Microsoft-VCRedistributable](Microsoft-VCRedistributable/) | VC++ runtime | Image / Host | Staged installer | `Architecture`, `SuccessExitCodes` |
+| [Microsoft-VSCode](Microsoft-VSCode/) | Visual Studio Code | Image / Host / VM Application | Staged installer | `DeploymentType`, `DisableUpdates` |
+| [Microsoft-WinGet](Microsoft-WinGet/) | WinGet with dependencies | Image / Host | Complete staged package set | None |
+| [Microsoft-WSL2](Microsoft-WSL2/) | WSL preparation and first-boot distribution setup | Image / Host | Staged distribution; see phased workflow | `Phase`, `Distribution` |
+| [Notepad-PlusPlus](Notepad-PlusPlus/) | Text editor | Image / Host / VM Application | Staged installer | `DeploymentType` |
+| [PuTTY](PuTTY/) | SSH client | Image / Host / VM Application | Staged installer | `DeploymentType` |
 
-Many packages require `Update-ImageArtifacts.ps1` to download their installer automatically.
-Copy the example file to your customer parameters folder:
+## Security and DoD
 
-```powershell
-Copy-Item -Path "customer-examples\parameters\imageManagement\downloads.json" `
-          -Destination "customer\parameters\imageManagement\" -Force
-```
+| Artifact | What it does | Runs in | Internet needed | Key parameters |
+| --- | --- | --- | --- | --- |
+| [DoD-InstallRoot](DoD-InstallRoot/) | InstallRoot certificate tool | Image / Host / VM Application | Staged installer | `DeploymentType` |
+| [DoD-STIGs](DoD-STIGs/) | Reviewed STIG package application | Image / Host; profile-specific | Pre-stage package and LGPO | `ExecutionProfile`, `ApplicationsToSTIG` |
+| [DoD-STIGs/azure-vm-image-builder](DoD-STIGs/azure-vm-image-builder/) | Final AIB deprovisioning override | AIB finalizer only | No | None |
+| [DoD-STIGs/packer](DoD-STIGs/packer/) | Final Packer provisioner | Packer finalizer only | No | `IntendedDomainJoined` |
+| DoD-Windows11-STIG-Intune-Delta | STIG delta; README coming (PR-9c) | Review before use | Review before use | None |
+| Enable-CertPaddingCheck | Certificate-padding setting; README coming (PR-9c) | Image / Host | No | None |
+| [Microsoft-Defender-VDI-Onboarding](Microsoft-Defender-VDI-Onboarding/) | Non-persistent VDI onboarding task | Image / Host | Defender service connectivity at runtime | `StartupDelayMinutes`, `RegistrationTimeoutMinutes` |
+| [Restrict-SystemDriveRoot](Restrict-SystemDriveRoot/) | Root filesystem access configuration | Image / Host | No | None |
 
-Then open `customer\parameters\imageManagement\downloads.json` and **remove every entry
-for packages you are not using**. Each entry downloads one or more files at artifact update
-time — leaving entries for packages that don't exist in `customer/artifacts/` wastes
-download bandwidth and upload time. The `DestinationFolders` field on each entry identifies
-which artifact folder(s) receive the downloaded file.
+## Backup/restore and tools
 
-Packages that have no `downloads.json` entry are either fully self-contained (scripts and
-configuration only) or require manually staged files (such as patch files for
-`Windows-Catalog-Updates`).
+| Artifact | What it does | Runs in | Internet needed | Key parameters |
+| --- | --- | --- | --- | --- |
+| [EdgeFavoritesBackupRestore](EdgeFavoritesBackupRestore/) | User favorites backup/restore shortcuts and task | Image / Host | Backup-destination connectivity | `BackupRoot`, `HistoryCount` |
+| LGPO | Local Group Policy tool payload; README coming (PR-9c) | Dependency, not a standalone customization | Staged tool | None |
+| [Use-KeyVault-Secret](Use-KeyVault-Secret/) | Secret-retrieval example | Host preferred | Key Vault connectivity | `VaultBaseUrl`, `SecretName` |
+| [UserCertificateBackupRestore](UserCertificateBackupRestore/) | Per-user certificate backup/recovery | Image / Host | Destination connectivity | `DefaultInputPath`, `CertificateFolder` |
+| [Windows-11-RSAT](Windows-11-RSAT/) | RSAT capabilities | Image / Host | Staged FoD source or approved Windows Update | `SourcePath`, `OfflineOnly` |
+| [Windows-Catalog-Updates](Windows-Catalog-Updates/) | Apply staged updates | Image / Host | Staged update files | None |
 
-### 3. Upload to blob storage
+For automatic installer staging, copy the example `downloads.json`, retain only entries for
+selected packages, and match `DestinationFolders` to the copied folders. Some packages require
+manual/tenant-specific payloads instead. Never pass secrets in customization arguments.
+For disconnected transfer, explicitly select approved packages and dependencies; a code-only
+Git mirror does not supply GitHub release assets.
 
-```powershell
-.\deployments\Update-ImageArtifacts.ps1 `
-    -StorageAccountResourceId "<artifactsStorageAccountResourceId>"
-```
-
-> See [customer/README.md](../../customer/README.md) for full copy commands,
-> `-CustomerRootPath` usage for external customer repos, and source control options.
-
-### Passing arguments to PowerShell artifacts
-
-Image-build and session-host customizations pass one `arguments` string through the shared
-`Invoke-Customization.ps1` orchestrator. For every `.ps1` artifact, including a `.ps1` inside a
-ZIP package, write the string as you would after the script name at a Windows PowerShell prompt.
-PowerShell binds the values to the types in the script's `param()` block, so declare the types you
-need instead of converting strings inside the script.
-
-- Strings: `-Mode Full` or `-Mode 'Value with spaces'`
-- Numbers: `-Days 30`
-- Booleans: `-Enabled $true` or `-Enabled $false`
-- Switches: `-Force` with no value, or `-Force:$false`
-- Arrays: `-Domains @('a.com','b.com')` or `-Codes 0,3010`
-- Hashtables: `-Settings @{ Name = 'value'; Count = 2 }`
-
-Single quotes require no JSON escaping. Only literal values are accepted: variables, subexpressions,
-and commands fail the customization before the script runs. If an artifact accepts structured data
-as a string, such as the JSON accepted by Edge `ManagedSearchEngines`, pass it in single quotes.
-EXE, MSI, and BAT artifacts use their executable's own command-line syntax instead.
-
-See [Artifact argument guidance](../../docs/solutions/image-management/reference-artifact-contract.md#the-invoke-customizationps1-orchestrator) for
-the complete shared argument contract.
-
----
-
-## Application script structure
-
-All 23 software installer examples keep canonical discovery/removal/process/logging helpers embedded
-in their root script, authored in [`ArtifactFramework.ps1`](../../tools/ArtifactFramework.ps1).
-The main script passes product matching rules, arguments, timeouts, and success codes explicitly;
-no external module is required. See the
-[reusable application helper contract](../../docs/solutions/image-management/reference-artifact-helpers.md#reusable-application-helpers).
-
-Update embedded definitions with
-`& .\tools\Sync-ArtifactFramework.ps1 -ArtifactPath <package directories>` from the repository root.
-[`Artifacts.Framework.Tests.ps1`](../../tests/Artifacts.Framework.Tests.ps1) enforces identical helper
-implementations. Use framework-only synchronization for customized customer scripts, preserving
-product configuration, READMEs, and staged installers.
-
-## Available packages
-
-| Package | Description | downloads.json key(s) |
-| --- | --- | --- |
-| [7-Zip](7-Zip/) | 7-Zip archiver | `7Zip` |
-| [Adobe-Acrobat-Reader-DC](Adobe-Acrobat-Reader-DC/) | Adobe Acrobat Reader DC | `AdobeAcrobatReaderDC` |
-| [BuiltIn-UWP-Apps](BuiltIn-UWP-Apps/) | Provision built-in Windows UWP apps for all users | `WindowsCalculator`, `MicrosoftPaint`, `SnippingTool`, `Notepad`, `MicrosoftClipchamp`, `MicrosoftPhotos` |
-| [Configure-AVDSessionHostPolicy](Configure-AVDSessionHostPolicy/) | Configure session limits, lock behavior, time-zone redirection, RemoteApp shell, AVD security, graphics, Shortpath, and clipboard policies | None; bundled `AdminTemplates` and MIT notice |
-| [Configure-ChromePolicy](Configure-ChromePolicy/) | Apply Google Chrome Group Policy settings, including search provider enforcement | None; bundled `AdminTemplates` and provenance notice |
-| [Configure-DesktopBackground](Configure-DesktopBackground/) | Set a custom desktop wallpaper; nine MissionReady images with Federal Generic as the default | — |
-| [EdgeFavoritesBackupRestore](EdgeFavoritesBackupRestore/) | Schedule per-user Edge favorites HTML backups with backup/restore shortcuts and selective HTML recovery | None |
-| [Configure-EdgePolicy](Configure-EdgePolicy/) | Apply Edge Group Policy settings, including search provider enforcement | None; bundled `AdminTemplates` and provenance notice |
-| [Configure-LocalServiceAccount](Configure-LocalServiceAccount/) | Create or update a local service account using a Key Vault password | — |
-| [Configure-Office365Policy](Configure-Office365Policy/) | Apply Microsoft 365 Group Policy settings | None; bundled `AdminTemplates` and provenance notice |
-| [Configure-OneDrivePolicy](Configure-OneDrivePolicy/) | Configure OneDrive Known Folder Move and free-space thresholds | — |
-| [Configure-OneDrivePinnedFolders](Configure-OneDrivePinnedFolders/) | Stage a per-user OneDrive folder-pinning script with a delayed sign-in task and failure retries | — |
-| [Configure-SecureNetworkProtocols](Configure-SecureNetworkProtocols/) | Disable legacy TLS/SSL and weak cipher suites | — |
-| [Configure-WindowsUpdatePolicy](Configure-WindowsUpdatePolicy/) | Configure Windows Update / WSUS policy settings | — |
-| [DoD-InstallRoot](DoD-InstallRoot/) | Install DoD Root CA certificates | `DoDInstallRoot` |
-| [DoD-STIGs](DoD-STIGs/) | Apply DoD STIGs via LGPO | `DoDSTIGGPOPackage`, `LGPO` |
-| [DoD-Windows11-STIG-Intune-Delta](DoD-Windows11-STIG-Intune-Delta/) | Windows 11 STIG delta settings for Intune-managed devices | — |
-| [Enable-CertPaddingCheck](Enable-CertPaddingCheck/) | Enable certificate padding check registry key | — |
-| [Git-for-Windows](Git-for-Windows/) | Git for Windows | `GitForWindows` |
-| [Google-Chrome-Enterprise](Google-Chrome-Enterprise/) | Google Chrome Enterprise MSI | `GoogleChromeEnterprise` |
-| [Microsoft-AVD-Multimedia-Redirection](Microsoft-AVD-Multimedia-Redirection/) | AVD multimedia redirection service and browser extensions (Azure Commercial only) | `AVDMultimediaRedirection` |
-| [Microsoft-AzCLI](Microsoft-AzCLI/) | Azure CLI | `AzCli` |
-| [Microsoft-Defender-VDI-Onboarding](Microsoft-Defender-VDI-Onboarding/) | Stage one-time Microsoft Defender for Endpoint non-persistent VDI onboarding | - (tenant package is manually staged) |
-| [Microsoft-Edge-Enterprise](Microsoft-Edge-Enterprise/) | Microsoft Edge Enterprise MSI | `MicrosoftEdgeEnterprise` |
-| [Microsoft-FSLogix](Microsoft-FSLogix/) | FSLogix Apps | `FSLogix` |
-| [Microsoft-Power-BI-Desktop](Microsoft-Power-BI-Desktop/) | Power BI Desktop | `PowerBIDesktop` |
-| [Microsoft-PowerShell-7](Microsoft-PowerShell-7/) | PowerShell 7 | `PowerShell7` |
-| [Microsoft-VSCode](Microsoft-VSCode/) | Visual Studio Code | `VSCode` |
-| [Microsoft-WSL2](Microsoft-WSL2/) | Install WSL 2 and prepare one selected Linux distribution in two image-build phases | `MicrosoftWSL2` and one of `WSLUbuntu2404`, `WSLUbuntu2204`, `WSLDebian`, `WSLKaliLinux`, `WSLRockyLinux9` |
-| [Notepad-PlusPlus](Notepad-PlusPlus/) | Notepad++ | `NotepadPlusPlus` |
-| [PuTTY](PuTTY/) | PuTTY SSH client | `PuTTY` |
-| [Use-KeyVault-Secret](Use-KeyVault-Secret/) | Retrieve an Azure Key Vault secret from a Run Command using a user-assigned managed identity | — |
-| [Windows-11-RSAT](Windows-11-RSAT/) | Install selected Windows 11 RSAT capabilities from preferred offline media with online fallback | — (optional manually staged payload) |
-| [Windows-Catalog-Updates](Windows-Catalog-Updates/) | Windows patches from Microsoft Update Catalog (air-gapped) | — (manually staged) |
+**Next:** [Create and package artifacts](../../docs/solutions/image-management/artifacts.md#create-an-artifact).
