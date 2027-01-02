@@ -81,11 +81,6 @@
     which differs from this artifact's 1-month default. Existing downloaded calendar
     content is not cleaned up by these preferences; see Microsoft's resync guidance.
 
-.PARAMETER OutlookAlwaysEnabledAddins
-    Compatibility shortcut for OutlookManagedAddins with every ProgID set to REG_SZ '1'.
-    A nonempty array replaces the local managed list. Cannot combine with
-    OutlookManagedAddins or a state other than Enabled. Empty/omitted preserves it.
-
 .PARAMETER OutlookManagedAddins
     Classic Outlook 'List of managed add-ins' (L_ListOfManagedAddins), User policy.
     Array of single-entry hashtables mapping exact COM add-in ProgIDs to 0 (blocked),
@@ -120,7 +115,7 @@
     .\Configure-Office365.ps1 -EmailCacheTime '3 months' -CalendarWindowMonths 3
     Disable Click-to-Run automatic updates and stage three-month mail/calendar windows.
 .EXAMPLE
-    .\Configure-Office365.ps1 -OutlookAlwaysEnabledAddins @('Vendor.ProductAddin')
+    .\Configure-Office365.ps1 -OutlookManagedAddins @(@{'Vendor.ProductAddin'=1})
     Set the named classic Outlook COM add-in to always enabled in User policy.
 .EXAMPLE
     .\Configure-Office365.ps1 -OutlookManagedAddins @(@{'Vendor.Required'=1}, @{'Vendor.Blocked'=0}, @{'Vendor.Optional'=2}) -OutlookBlockUnmanagedAddins Enabled
@@ -183,8 +178,6 @@ param (
 
     [ValidateSet(1, 3, 6, 12)]
     [int]$CalendarWindowMonths = 1,
-
-    [string[]]$OutlookAlwaysEnabledAddins = @(),
 
     [hashtable[]]$OutlookManagedAddins = @(),
 
@@ -968,21 +961,8 @@ if ($PSBoundParameters.ContainsKey('CalendarWindowMonths') -and $CalendarWindowS
 }
 $addinNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 $managedAddinEntries = [Collections.Generic.List[hashtable]]::new()
-if ($OutlookAlwaysEnabledAddins.Count -gt 0 -and $OutlookManagedAddins.Count -gt 0) {
-    throw 'Use OutlookManagedAddins or OutlookAlwaysEnabledAddins, not both.'
-}
-if (($OutlookAlwaysEnabledAddins.Count -gt 0 -or $OutlookManagedAddins.Count -gt 0) -and $OutlookManagedAddinsState -ne 'Enabled') {
-    throw 'OutlookManagedAddins and OutlookAlwaysEnabledAddins require OutlookManagedAddinsState Enabled.'
-}
-foreach ($addin in $OutlookAlwaysEnabledAddins) {
-    if ([string]::IsNullOrWhiteSpace($addin) -or $addin -ne $addin.Trim() -or
-        $addin -match '[\\\x00-\x1f]' -or $addin.StartsWith('**') -or $addin -ieq 'policyon') {
-        throw 'OutlookAlwaysEnabledAddins requires nonempty ProgIDs without surrounding whitespace or registry separators; policyon and ** names are reserved.'
-    }
-    if (-not $addinNames.Add($addin)) {
-        throw "OutlookAlwaysEnabledAddins contains a duplicate ProgID: '$addin'."
-    }
-    $managedAddinEntries.Add(@{ ProgID = $addin; Value = '1' })
+if ($OutlookManagedAddins.Count -gt 0 -and $OutlookManagedAddinsState -ne 'Enabled') {
+    throw 'OutlookManagedAddins requires OutlookManagedAddinsState Enabled.'
 }
 foreach ($item in $OutlookManagedAddins) {
     if ($null -eq $item -or $item.Count -ne 1) {

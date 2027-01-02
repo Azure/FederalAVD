@@ -19,7 +19,6 @@ architecture/channel selection and FSLogix configuration remain separate prerequ
 | `EmailCacheTime` | `1 month` | `3 days`, `1 week`, `2 weeks`, `1 month`, `3 months`, `6 months`, `12 months`, `24 months`, `36 months`, `60 months`, `All`, `Unchanged`, `NotConfigured`. |
 | `CalendarWindowScope` | `PrimaryCalendar` | `Disabled` writes 0, `PrimaryCalendar` writes 1, `AllCalendars` writes 2; `Unchanged` preserves both calendar preferences; `NotConfigured` removes both from Default User. |
 | `CalendarWindowMonths` | `1` | Integer: `1`, `3`, `6`, `12`. Written only for active `PrimaryCalendar` or `AllCalendars` scope. |
-| `OutlookAlwaysEnabledAddins` | Empty | Exact classic Outlook COM add-in ProgIDs to set to **always enabled** in User policy. Omitted or empty leaves the list unchanged. |
 | `OutlookManagedAddins` | Empty | Array of single-ProgID objects with values `0` (blocked), `1` (always enabled), or `2` (user configurable). A nonempty enabled list replaces the entire local list. |
 | `OutlookManagedAddinsState` | `Enabled` | `Enabled` applies a nonempty list; empty preserves it. `Unchanged` preserves it. `Disabled` stages delete-all only. `NotConfigured` removes the list's records from User Registry.pol. |
 | `OutlookBlockUnmanagedAddins` | `Unchanged` | Independent User policy: `Enabled` writes DWORD `1`, `Disabled` writes `0`, `NotConfigured` stages removal. Default performs **no write or removal**. |
@@ -47,8 +46,7 @@ not new Outlook for Windows.
 Use `OutlookManagedAddins` for installed COM add-ins in classic Outlook. Each object contains
 one exact ProgID and a value: `0` always blocked, `1` always enabled, or `2` user configurable.
 Value `2` exempts the entry from **Block all unmanaged add-ins** without forcing it on.
-`OutlookAlwaysEnabledAddins` remains an all-`1` compatibility shortcut; do not supply both
-list parameters. Duplicate ProgIDs, reserved directive names, invalid values, and entries
+Duplicate ProgIDs, reserved directive names, invalid values, and entries
 combined with a state other than `Enabled` fail before any writes, including `-WhatIf`.
 
 A nonempty enabled list **replaces**, rather than merges, the entire local AddinList:
@@ -175,13 +173,13 @@ Run on the target VM from the artifact folder; image builds and session-host cus
 Replace the placeholder with the installed add-in's exact ProgID:
 
 ```powershell
-.\Configure-Office365.ps1 -OutlookAlwaysEnabledAddins @('<Vendor.AddinProgID>')
+.\Configure-Office365.ps1 -OutlookManagedAddins @(@{'<Vendor.AddinProgID>'=1})
 ```
 
 For an image-build customization, pass PowerShell array syntax in the `arguments` string:
 
 ```json
-"arguments": "-OutlookAlwaysEnabledAddins @('<Vendor.AddinProgID>')"
+"arguments": "-OutlookManagedAddins @(@{'<Vendor.AddinProgID>'=1})"
 ```
 
 ### Prevent Skype for Business password storage

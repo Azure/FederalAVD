@@ -71,7 +71,7 @@ Describe 'Office Outlook managed add-in policies' {
 
     It 'preserves both policies when omitted, empty or explicitly Unchanged' -TestCases @(
         @{ Options = @{} }
-        @{ Options = @{ OutlookManagedAddins = @(); OutlookAlwaysEnabledAddins = @() } }
+        @{ Options = @{ OutlookManagedAddins = @() } }
         @{ Options = @{ OutlookManagedAddinsState = 'Unchanged'; OutlookBlockUnmanagedAddins = 'Unchanged' } }
     ) {
         param($Options)
@@ -105,8 +105,8 @@ Describe 'Office Outlook managed add-in policies' {
         @($actual | Where-Object Key -EQ $addinKey).Name | Should -Be @('**DelVals.', 'Vendor.Replacement')
     }
 
-    It 'retains the legacy all-enabled input as a replacement shortcut' {
-        Invoke-OfficeFixture @{ OutlookAlwaysEnabledAddins = @('Vendor.Required') }
+    It 'supports a single always-enabled managed object' {
+        Invoke-OfficeFixture @{ OutlookManagedAddins = @(@{'Vendor.Required'=1}) }
         $actual = Read-PRegFile $userPolicy
         $list = @($actual | Where-Object Key -EQ $addinKey)
         $list.Name | Should -Be @('**DelVals.', 'Vendor.Required')
@@ -162,10 +162,9 @@ Describe 'Office Outlook managed add-in policies' {
         @{ Options = @{ OutlookManagedAddins = @(@{'A'='01'}) } }
         @{ Options = @{ OutlookManagedAddins = @(@{'A'=$null}) } }
         @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}, @{'a'=2}) } }
-        @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}); OutlookAlwaysEnabledAddins = @('B') } }
         @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}); OutlookManagedAddinsState = 'Disabled' } }
         @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}); OutlookManagedAddinsState = 'NotConfigured' } }
-        @{ Options = @{ OutlookAlwaysEnabledAddins = @('A'); OutlookManagedAddinsState = 'Unchanged' } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}); OutlookManagedAddinsState = 'Unchanged' } }
     ) {
         param($Options)
         $before = [IO.File]::ReadAllBytes($userPolicy)
@@ -1768,7 +1767,6 @@ Describe 'Configure artifact policy regressions' {
             $CalendarWindowScope = 'Unchanged'
             $CalendarWindowMonths = 1
             $AutomaticUpdates = 'Unchanged'
-            $OutlookAlwaysEnabledAddins = @()
             $managedAddinEntries = [Collections.Generic.List[hashtable]]::new()
             $OutlookManagedAddinsState = 'Enabled'
             $OutlookBlockUnmanagedAddins = 'Unchanged'
@@ -1803,7 +1801,8 @@ Describe 'Configure artifact policy regressions' {
 
         It 'rejects invalid and duplicate ProgIDs before preview or writes' {
             foreach ($invalid in @(@(''), @(' bad'), @('Vendor\Addin'), @('policyon'), @('**Del.Test'), @('Vendor.Addin', 'vendor.addin'))) {
-                { & $officePath -WhatIf -OutlookAlwaysEnabledAddins $invalid } | Should -Throw '*OutlookAlwaysEnabledAddins*'
+                $objects = @($invalid | ForEach-Object { @{ $_ = 1 } })
+                { & $officePath -WhatIf -OutlookManagedAddins $objects } | Should -Throw '*OutlookManagedAddins*'
             }
         }
 
