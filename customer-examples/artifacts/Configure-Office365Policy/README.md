@@ -1,604 +1,340 @@
-﻿# Configure-Office365.ps1
+[FederalAVD](../../../README.md) › [Artifacts](../README.md) › Office policy
+[How artifacts work](../../../docs/solutions/image-management/artifacts.md)
 
-## Overview
+# Office policy
 
-Stages Microsoft 365 local policy in Registry.pol and classic Outlook calendar preferences
-in Default User during AVD image build. No LGPO.exe or runtime downloads are required.
+Stage Microsoft 365 local policy and classic Outlook calendar preferences on the VM.
+Use image-build `vdiCustomizations` after Office installation, or `sessionHostCustomizations`
+for host-specific settings; this is not a VM Application. Copy this folder into
+`customer/artifacts/Configure-Office365Policy` before customization. Complete bundled
+`AdminTemplates` are required; configuration needs no internet or LGPO.exe.
 
-Defaults follow Microsoft's [Install Office on a custom VHD image](https://learn.microsoft.com/en-us/azure/virtual-desktop/install-office-on-wvd-master-image):
-automatic updates disabled, Cached Exchange Mode enabled, and one-month mail and
-primary-calendar windows. Maintain and redeploy patched images regularly, or use approved
-maintenance outside active user sessions. Office installation, shared computer activation,
-architecture/channel selection and FSLogix configuration remain separate prerequisites.
-
-### Where the defaults come from
-
-The baseline follows the sample in Microsoft's **Install Office on a custom VHD image**
-documentation for Windows Virtual Desktop (now Azure Virtual Desktop), linked above.
-These are image recommendations adopted by this artifact, not Outlook's native defaults:
-
-| Baseline setting | WVD image documentation and artifact behavior |
-| --- | --- |
-| Automatic Office updates disabled | The article's Office installation XML uses `<Updates Enabled="FALSE"/>`. This artifact applies the same update intent through `AutomaticUpdates Disabled` (`EnableAutomaticUpdates=0`), not by installing Office. |
-| Cached Exchange Mode enabled, one month of mail | The article sets `Enable=1` and `SyncWindowSetting=1`. The artifact defaults `EmailCacheTime` to `1 month` and also writes `SyncWindowSettingDays=0` to clear a previous day-based override. |
-| Primary-calendar window, one month | The article sets `CalendarSyncWindowSetting=1` and `CalendarSyncWindowSettingMonths=1`. These correspond to `CalendarWindowScope PrimaryCalendar` and `CalendarWindowMonths 1`. |
-| Insider option suppressed | The article and artifact set `InsiderSlabBehavior=2`. |
-| Office update UI hidden | The article and artifact set `HideUpdateNotifications=1` and `HideEnableDisableUpdates=1`. |
-
-The values follow the image sample, but the application mechanism is not byte-for-byte
-identical: ADMX-backed User settings use local User Registry.pol rather than only seeding
-Default User. Calendar preferences seed Default User at the product-documented **non-policy**
-path; the image article places them under `Policies`. See
-[the calendar mapping](#outlook-calendar-sync-not-policy-path--written-to-default-user-hive)
-for this intentional difference and the product reference.
-
-Managed add-ins, blocking unmanaged add-ins, and Skype password storage are **optional
-administrator choices**, not part of that WVD image baseline. A default invocation does not
-configure or remove those settings. Select them only for your installed applications and
-approved policy requirements.
+The defaults adopt Microsoft's [WVD custom-image sample](https://learn.microsoft.com/azure/virtual-desktop/install-office-on-wvd-master-image):
+disabled automatic updates, enabled Cached Exchange Mode, one-month mail and primary-calendar
+windows, suppressed Insider prompts, and hidden update notifications/Enable-Disable Updates UI.
+The sample disables updates in installation XML; this artifact uses the corresponding policy.
+Keep images patched through replacement or approved maintenance. Add-in management and Skype
+password storage are optional admin choices, **not** that image baseline.
 
 ## Parameters
 
-| Parameter | Default | Choices and behavior |
+| Parameter | Default | Accepted values | Example value | Notes |
+| --- | --- | --- | --- | --- |
+| `AutomaticUpdates` | `Disabled` | `Enabled`, `Disabled`, `Unchanged`, `NotConfigured` | `Disabled` | Click-to-Run only; removal does not explicitly enable updates. Fixed update-UI policies still apply. |
+| `EmailCacheTime` | `1 month` | `Unchanged`, `NotConfigured`, `3 days`, `1 week`, `2 weeks`, `1 month`, `3 months`, `6 months`, `12 months`, `24 months`, `36 months`, `60 months`, `All` | `'1 month'` | Every configured window writes both month/day values, including zeros. |
+| `CalendarWindowScope` | `PrimaryCalendar` | `Disabled`, `PrimaryCalendar`, `AllCalendars`, `Unchanged`, `NotConfigured` | `AllCalendars` | Disabled stops date-window filtering, not calendar synchronization. Default User only. |
+| `CalendarWindowMonths` | `1` | `1`, `3`, `6`, `12` | `3` | Explicit months require PrimaryCalendar or AllCalendars; other scopes reject them before writes. |
+| `OutlookManagedAddins` | Empty | Array of single-ProgID objects with integer/string `0`, `1`, `2` | `@(@{'TeamsAddin.FastConnect'=1})` | Nonempty Enabled list replaces the complete local list. Empty/omitted preserves it. |
+| `OutlookManagedAddinsState` | `Enabled` | `Enabled`, `Disabled`, `Unchanged`, `NotConfigured` | `NotConfigured` | Disabled retains delete-all only; NotConfigured removes this key's policy records. Entries require Enabled. |
+| `OutlookBlockUnmanagedAddins` | `Unchanged` | `Enabled`, `Disabled`, `Unchanged`, `NotConfigured` | `Enabled` | Independent; default performs no write/removal. Enabled with no permitted entries blocks every COM add-in. |
+| `SkypePasswordStorage` | `Unchanged` | `Enabled`, `Disabled`, `Unchanged`, `NotConfigured` | `Disabled` | Skype for Business only, not Teams/Windows credential storage. Server provisioning can override it. |
+
+`Unchanged` means no write. `NotConfigured` removes the local setting, not other management or
+application/profile state; the managed-list removal differs from a persisted delete-all.
+Mail or active calendar windows enable Cached Mode. Removing mail settings also removes managed
+Cached Mode Enable unless an active calendar window still requires it; it does not force Online
+mode or erase an OST. Disabled calendar scope leaves an existing months value dormant.
+
+Configured mail-window encodings (both DWORDs are always written):
+
+| EmailCacheTime | SyncWindowSetting | SyncWindowSettingDays |
 | --- | --- | --- |
-| `AutomaticUpdates` | `Disabled` | `Disabled` writes Computer policy DWORD 0; `Enabled` writes 1; `Unchanged` preserves it; `NotConfigured` removes it. Click-to-Run only, not MSI Office. |
-| `EmailCacheTime` | `1 month` | `3 days`, `1 week`, `2 weeks`, `1 month`, `3 months`, `6 months`, `12 months`, `24 months`, `36 months`, `60 months`, `All`, `Unchanged`, `NotConfigured`. |
-| `CalendarWindowScope` | `PrimaryCalendar` | `Disabled` writes 0, `PrimaryCalendar` writes 1, `AllCalendars` writes 2; `Unchanged` preserves both calendar preferences; `NotConfigured` removes both from Default User. |
-| `CalendarWindowMonths` | `1` | Integer: `1`, `3`, `6`, `12`. Written only for active `PrimaryCalendar` or `AllCalendars` scope. |
-| `OutlookManagedAddins` | Empty | Array of single-ProgID objects with values `0` (blocked), `1` (always enabled), or `2` (user configurable). A nonempty enabled list replaces the entire local list. |
-| `OutlookManagedAddinsState` | `Enabled` | `Enabled` applies a nonempty list; empty preserves it. `Unchanged` preserves it. `Disabled` stages delete-all only. `NotConfigured` removes the list's records from User Registry.pol. |
-| `OutlookBlockUnmanagedAddins` | `Unchanged` | Independent User policy: `Enabled` writes DWORD `1`, `Disabled` writes `0`, `NotConfigured` stages removal. Default performs **no write or removal**. |
-| `SkypePasswordStorage` | `Unchanged` | Skype for Business Computer policy: `Enabled` permits password storage, `Disabled` prevents it, and `NotConfigured` removes the local value. |
+| `3 days` | 0 | 3 |
+| `1 week` | 0 | 7 |
+| `2 weeks` | 0 | 14 |
+| `1 month` | 1 | 0 |
+| `3 months` | 3 | 0 |
+| `6 months` | 6 | 0 |
+| `12 months` | 12 | 0 |
+| `24 months` | 24 | 0 |
+| `36 months` | 36 | 0 |
+| `60 months` | 60 | 0 |
+| `All` | 0 | 0 |
 
-`Unchanged` means no write, not removal. `NotConfigured` removes managed values, not other
-management or installation configuration. Removing the update policy is not an explicit enable.
+Start pooled desktops at the image sample's **1 month**; for personal desktops, pilot **12 months**
+only if users need more offline mail. This is deployment guidance, not a separate Microsoft
+personal-desktop recommendation. Shorter windows reduce offline history/OST growth but do not
+guarantee smaller existing FSLogix containers or faster sign-in; All can greatly increase storage.
+Every supported mail-window choice is listed above. Calendar defaults intentionally differ from
+Outlook's absent-preference defaults (inactive windowing and six months); existing downloaded
+calendar content is not cleaned up. Existing profiles/FSLogix are not reseeded by Default User.
 
-A configured mail window or active calendar window enables Cached Mode. `EmailCacheTime
-NotConfigured` removes both mail-window policy values and removes managed Cached Mode Enable
-unless active calendar windowing requires it. This does not force Online mode or erase the OST.
+## Examples
 
-`CalendarWindowScope Disabled` disables date-window filtering, **not calendar synchronization**;
-an existing months value remains dormant. Explicitly supplying `CalendarWindowMonths` with
-Disabled, Unchanged or NotConfigured is rejected before any writes. Its unused default does not
-enable Cached Mode. Outlook's native defaults when absent are inactive windowing and 6 months;
-the artifact deliberately selects the AVD example's active one-month primary-calendar window.
+### Test the image baseline and a combined configuration
 
-Calendar preferences seed new Windows profiles only. Existing users and FSLogix profiles are
-not updated by these Default User writes or removals. Email policy targets classic Outlook,
-not new Outlook for Windows.
-
-### Manage Outlook COM add-ins
-
-Use `OutlookManagedAddins` for installed COM add-ins in classic Outlook. Each object contains
-one exact ProgID and a value: `0` always blocked, `1` always enabled, or `2` user configurable.
-Value `2` exempts the entry from **Block all unmanaged add-ins** without forcing it on.
-Duplicate ProgIDs, reserved directive names, invalid values, and entries
-combined with a state other than `Enabled` fail before any writes, including `-WhatIf`.
-
-A nonempty enabled list **replaces**, rather than merges, the entire local AddinList:
-delete-all first, then the supplied REG_SZ entries. Previously listed entries and any
-`policyon` value are removed. Include every entry you intend to retain. Omitted/empty lists
-preserve existing configuration; they are not resets.
-
-`Disabled` leaves only a delete-all directive for this key. `NotConfigured` removes all of
-this key's records from User Registry.pol, including prior deletion directives, without
-staging a new directive. Both require policy refresh before evaluating effective user
-values. Neither changes **Block all unmanaged add-ins**, nor forces add-ins to load.
-These operations do not alter other local policy keys. Other Office defaults still apply;
-use their existing `Unchanged` options when appropriate.
-
-`OutlookBlockUnmanagedAddins` is independent and does nothing by default, even during a list
-reset. Enabling it blocks every COM add-in except list entries set to `1` or `2`. With no
-permitted entries, **all COM add-ins are blocked**, including when the list is Disabled or
-Not Configured. Explicitly disable or remove the block policy if that is your intent.
-
-#### Find the add-in names for your policy
-
-On a representative machine where the add-ins are installed, open Registry Editor and inspect
-the following locations for the affected user and machine registrations:
-
-| Registration location | Registry path |
-| --- | --- |
-| Current user, unversioned | `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Office\Outlook\Addins` |
-| Current user, Office 16.0 | `HKEY_CURRENT_USER\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins` |
-| Machine, unversioned | `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Office\Outlook\Addins` |
-| Machine, Office 16.0 | `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins` |
-
-Use each add-in's **subkey name (ProgID)**, not its `FriendlyName` or Outlook display name.
-Preserve its spelling and capitalization. Registration locations vary by add-in and installer;
-both versioned and unversioned current-user paths were observed on the owner's test machine.
-Microsoft's [managed add-in reference](https://learn.microsoft.com/office/vba/outlook/concepts/getting-started/support-for-keeping-add-ins-enabled)
-lists the unversioned discovery paths; do not treat them as an exhaustive inventory.
-The managed-policy destination remains `Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList`.
-
-Registration scope and policy scope are different: an HKLM registration makes an add-in
-available machine-wide, while this **User** policy controls that ProgID for the users receiving
-the policy. Microsoft's managed-add-in documentation explicitly lists both HKLM and HKCU as
-ProgID sources; it does not limit management to per-user installations. The script does not
-rewrite the installation's HKLM registration. No add-ins were found at either HKLM location
-in either registry view on the owner's test machine, so enforcement against a machine-registered
-add-in remains untested here.
-
-Alternatively, run these read-only commands on that machine as the affected user. On
-64-bit Windows, inspect both views, especially for 32-bit Office:
-
-```powershell
-reg query "HKCU\SOFTWARE\Microsoft\Office\Outlook\Addins" /reg:64
-reg query "HKCU\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins" /reg:64
-reg query "HKLM\SOFTWARE\Microsoft\Office\Outlook\Addins" /reg:64
-reg query "HKLM\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins" /reg:64
-reg query "HKCU\SOFTWARE\Microsoft\Office\Outlook\Addins" /reg:32
-reg query "HKCU\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins" /reg:32
-reg query "HKLM\SOFTWARE\Microsoft\Office\Outlook\Addins" /reg:32
-reg query "HKLM\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins" /reg:32
-```
-
-A missing key means no registration at that location/view; check the other location and
-the add-in installation. On 32-bit Windows use `/reg:32` only. `HKCU` belongs to the account
-running the command, so a different administrator account may not show the user's add-ins.
-Do not use `LoadBehavior` or the registration's default value as the managed-policy value.
-
-For example, if the subkey is `Vendor.Required`, put `@{'Vendor.Required'=1}` in
-`OutlookManagedAddins`; choose `0` to block it or `2` to leave it user configurable.
-Copy the example artifact to `customer\artifacts\Configure-Office365Policy` before
-customizing it, and include the complete desired list on every replacement. Verify the
-installed add-in and resulting policy on the target Office architecture before rollout.
-
-The policy applies to users through local User Registry.pol, not a machine-scoped Office
-policy or Default User preference. Domain or MDM policy can override local policy. This
-managed-list setting does not install an add-in, guarantee
-successful loading, or suppress every warning. Microsoft notes that Outlook may still
-disable an add-in that crashes or fails to load. A slow add-in can continue to degrade
-performance. Test with the target Outlook and add-in versions after policy refresh and
-Outlook restart. Script-generated behavior is untested in a live deployment; the editor
-evidence below is not an image-build or deployed-session-host test.
-
-See Microsoft's [support for keeping add-ins enabled](https://learn.microsoft.com/office/vba/outlook/concepts/getting-started/support-for-keeping-add-ins-enabled)
-and [classic Outlook add-in warnings](https://support.microsoft.com/outlook/outlook-add-in-warnings).
-New Outlook does not support COM add-ins.
-
-#### Policy evidence and approved exception
-
-Both the locally installed and bundled `outlk16.admx` / English `outlk16.adml` identify
-**User Configuration > Administrative Templates > Microsoft Outlook 2016 > Miscellaneous**:
-
-| Policy | Mapping and source behavior |
-| --- | --- |
-| `L_ListOfManagedAddins` | `software\policies\microsoft\office\16.0\outlook\resiliency\addinlist`; explicit-value list of REG_SZ ProgIDs. ADMX also declares enabled `policyon` DWORD `1` and deletion of `policyon` on Disabled. ADML says Disabled/unconfigured deletes the list. |
-| `L_BlockAllUnmanagedAddins` | `software\policies\microsoft\office\16.0\outlook\resiliency`, `restricttolist` DWORD: enabled `1`, disabled `0`. |
-
-[Microsoft's administrator control reference](https://learn.microsoft.com/office/vba/outlook/concepts/getting-started/support-for-keeping-add-ins-enabled)
-corroborates the ProgID strings, `0`/`1`/`2` meanings, deletion when disabled/unconfigured,
-and crash/load-failure limits.
-[Microsoft's troubleshooting reference](https://learn.microsoft.com/office/troubleshoot/office-suite-issues/office-add-in-not-loaded)
-corroborates `RestrictToList=1` and blocking all add-ins when no permitted list entries exist.
-Neither reference requires `policyon`. Both ADMX policies declare historical
-`SUPPORTED_Windows7`; this is not a current supported-edition/build guarantee.
-
-On 2027-01-02 the owner explicitly approved following the observed Local Group Policy Editor
-encoding within the tested scope, despite the ADMX `policyon=1` declaration. Read-only
-Registry.pol and effective-current-user registry captures established:
-
-| Editor state | User Registry.pol evidence | Effective registry and owner-reported classic Outlook result |
-| --- | --- | --- |
-| Enabled | REG_SZ `**delvals.` with space + NUL, followed by `TeamsAddin.FastConnect="1"` and `Microsoft.VbaAddinForOutlook.1="0"`; **no `policyon`**. | The same two values were present; Outlook reflected the owner's configured test. |
-| Disabled | Only REG_SZ `**delvals.` with space + NUL (192-byte file). | AddinList key absent; owner reported all add-ins enabled after relaunching classic Outlook. |
-| Not Configured, after re-enabling the list | Header-only Registry.pol (8 bytes, zero records). | AddinList key absent; owner reported all add-ins available after relaunch. |
-
-The test system reported Windows Enterprise, display version `26H2`, build `26300.10191`,
-and Microsoft 365 Apps x64 `16.0.20827.20002`. Its registry ProductName reported
-`Windows 10 Enterprise`; the build/version are recorded rather than inferring a marketing
-release from that label. Local and bundled template files have different hashes, but these
-two policy declarations and explanation texts match.
-
-The script intentionally follows the observed list encoding, not the ADMX enabledList.
-Disabled and Not Configured are distinct persisted states despite the same observed client
-outcome. The mechanism that cleaned effective values on Not Configured was not traced;
-do not assume simply deleting arbitrary policy files or registry values is equivalent.
-The approved exception does not establish behavior on other Windows/Office versions,
-domain/MDM combinations, or existing FSLogix profiles. Value `2`, unmanaged blocking, and
-script-generated transitions still require live validation. No local policy was changed
-by the read-only capture commands.
-
-Before rollout, test script-generated Enabled -> Disabled -> Enabled -> NotConfigured
-transitions on the target Windows/Office build with an installed add-in. Refresh User policy,
-inspect effective HKCU values, restart classic Outlook, and verify blocked, always-enabled
-and user-configurable entries. Separately test the unmanaged block enabled, disabled and
-removed, including the empty-list case, and verify unrelated policies are retained.
-
-### Skype for Business password storage
-
-`SkypePasswordStorage` configures **Allow storage of user passwords** in the bundled
-`lync16.admx` and English ADML. `Disabled` writes Computer policy `savepassword` DWORD `0`
-under `SOFTWARE\Policies\Microsoft\Office\16.0\Lync`; `Enabled` writes `1`.
-`NotConfigured` removes the local managed value and does not force either behavior.
-When unconfigured, the template describes different defaults for domain and workgroup users.
-
-This applies to Skype for Business, not Teams or general Windows credential storage.
-[Skype for Business Server in-band provisioning](https://learn.microsoft.com/skypeforbusiness/deploy/deploy-clients/configure-client-bootstrapping-policies)
-can override Computer policy, which otherwise takes precedence over User policy.
-Test the target client and server after sign-in; live behavior is untested.
-
-## Usage Examples
-
-### AVD Image Defaults
-
-Run on the target VM from the artifact folder; image builds and session-host customizations run it automatically.
-
-```powershell
-.\Configure-Office365.ps1
-```
-
-### Custom Windows
-
-```powershell
-.\Configure-Office365.ps1 -EmailCacheTime '3 months' -CalendarWindowScope AllCalendars -CalendarWindowMonths 3
-```
-
-### Enable Automatic Updates
-
-```powershell
-.\Configure-Office365.ps1 -AutomaticUpdates Enabled
-```
-
-### Keep a required Outlook add-in enabled
-
-Replace the placeholder with the installed add-in's exact ProgID:
-
-```powershell
-.\Configure-Office365.ps1 -OutlookManagedAddins @(@{'<Vendor.AddinProgID>'=1})
-```
-
-For an image-build customization, pass PowerShell array syntax in the `arguments` string:
-
-```json
-"arguments": "-OutlookManagedAddins @(@{'<Vendor.AddinProgID>'=1})"
-```
-
-### Prevent Skype for Business password storage
-
-```powershell
-.\Configure-Office365.ps1 -SkypePasswordStorage Disabled
-```
-
-### Configure a managed list and block unlisted add-ins
-
-Run from the artifact folder on the target VM:
-
-```powershell
-.\Configure-Office365.ps1 -OutlookManagedAddins @(@{'<Required.ProgID>'=1}, @{'<Blocked.ProgID>'=0}, @{'<Optional.ProgID>'=2}) -OutlookBlockUnmanagedAddins Enabled
-```
-
-For a Portal customization `arguments` field, use the same array of single-entry objects:
-
-```text
--OutlookManagedAddins @(@{'<Required.ProgID>'=1},@{'<Blocked.ProgID>'=0},@{'<Optional.ProgID>'=2}) -OutlookBlockUnmanagedAddins Enabled
-```
-
-For an image-build parameter file:
-
-```json
-"arguments": "-OutlookManagedAddins @(@{'<Required.ProgID>'=1},@{'<Blocked.ProgID>'=0},@{'<Optional.ProgID>'=2}) -OutlookBlockUnmanagedAddins Enabled"
-```
-
-To release both local policies without changing configurable cache/update settings:
-
-```powershell
-.\Configure-Office365.ps1 -AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged -OutlookManagedAddinsState NotConfigured -OutlookBlockUnmanagedAddins NotConfigured
-```
-
-For a Disabled-style list reset, use `-OutlookManagedAddinsState Disabled`. Omit the block
-parameter to preserve its existing setting. Fixed Office policies are still staged.
-
-### Preserve Configurable Values
-
-```powershell
-.\Configure-Office365.ps1 -AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged
-```
-
-The fixed Insider and update-UI policies are still staged; this is not a no-op invocation.
-
-### Remove Managed Values
-
-```powershell
-.\Configure-Office365.ps1 -AutomaticUpdates NotConfigured -EmailCacheTime NotConfigured -CalendarWindowScope NotConfigured
-```
-
-### Preview
+Use when Office is already installed on a disposable test VM; run from the artifact folder:
 
 ```powershell
 .\Configure-Office365.ps1 -WhatIf
+.\Configure-Office365.ps1
+.\Configure-Office365.ps1 -AutomaticUpdates Disabled -EmailCacheTime '3 months' -CalendarWindowScope AllCalendars -CalendarWindowMonths 3 -SkypePasswordStorage Disabled
 ```
 
-`-WhatIf` and declined confirmation return before logging, template copying, policy writes or
-hive loading. The previous parameter names and the old `Not Configured` spelling are not supported.
+WhatIf/declined confirmation returns before logging, copying templates, writing policy or mounting
+hives. Configuration defaults still apply unless their explicit Unchanged options are selected.
 
-## What the Script Does
+### Mail and calendar choices
 
-### 1. Office Administrative Templates
+Use when adjusting offline availability without changing server retention:
 
-Copies local `AdminTemplates/*.admx` into `C:\Windows\PolicyDefinitions` and matching
-`AdminTemplates/en-us/*.adml` into its `en-us` subdirectory. Missing required templates or English
-resources fail the artifact before policy configuration; no download or extraction runs on the VM.
+```powershell
+.\Configure-Office365.ps1 -EmailCacheTime '3 days'
+.\Configure-Office365.ps1 -EmailCacheTime '1 week'
+.\Configure-Office365.ps1 -EmailCacheTime '2 weeks'
+.\Configure-Office365.ps1 -EmailCacheTime '1 month'
+.\Configure-Office365.ps1 -EmailCacheTime '3 months'
+.\Configure-Office365.ps1 -EmailCacheTime '6 months'
+.\Configure-Office365.ps1 -EmailCacheTime '12 months'
+.\Configure-Office365.ps1 -EmailCacheTime '24 months'
+.\Configure-Office365.ps1 -EmailCacheTime '36 months'
+.\Configure-Office365.ps1 -EmailCacheTime '60 months'
+.\Configure-Office365.ps1 -EmailCacheTime All
+.\Configure-Office365.ps1 -EmailCacheTime Unchanged
+.\Configure-Office365.ps1 -EmailCacheTime NotConfigured -CalendarWindowScope Unchanged
+.\Configure-Office365.ps1 -CalendarWindowScope PrimaryCalendar -CalendarWindowMonths 1
+.\Configure-Office365.ps1 -CalendarWindowScope PrimaryCalendar -CalendarWindowMonths 6
+.\Configure-Office365.ps1 -CalendarWindowScope AllCalendars -CalendarWindowMonths 12
+.\Configure-Office365.ps1 -CalendarWindowScope Disabled
+.\Configure-Office365.ps1 -CalendarWindowScope Unchanged
+.\Configure-Office365.ps1 -CalendarWindowScope NotConfigured
+```
 
-### 2. Policy Configuration
+### Update and Skype policy states
 
-#### Update Management
+Use when choosing an approved image-maintenance policy or Skype password-storage requirement:
 
-- Disables automatic Office updates by default, with explicit enable, preserve and removal options
-- Allows controlled update management through image versioning
+```powershell
+.\Configure-Office365.ps1 -AutomaticUpdates Enabled
+.\Configure-Office365.ps1 -AutomaticUpdates Unchanged
+.\Configure-Office365.ps1 -AutomaticUpdates NotConfigured
+.\Configure-Office365.ps1 -SkypePasswordStorage Enabled
+.\Configure-Office365.ps1 -SkypePasswordStorage Unchanged
+.\Configure-Office365.ps1 -SkypePasswordStorage NotConfigured
+```
 
-#### Email Cache Optimization
+### Image-build JSON
 
-- Configures Outlook to cache specified duration of email
-- Limits local history and future cache growth without changing server retention
-- Does not guarantee smaller existing OSTs, FSLogix containers or faster sign-in
+Use after Office installation; merge this excerpt into the ARM parameter file:
 
-#### Calendar Synchronization
+```json
+{
+  "vdiCustomizations": {
+    "value": [
+      {
+        "name": "OfficePolicy",
+        "blobNameOrUri": "Configure-Office365Policy.zip",
+        "arguments": "-EmailCacheTime '1 month' -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1})"
+      }
+    ]
+  }
+}
+```
 
-- Applies a one-month window to the primary calendar by default
-- Does not disable synchronization of other calendars
-- Does not clean up existing downloaded calendar content
+VDI customizations run after Windows Update and **before optimization**. NonPersistent full
+optimization later writes the same three Office update values, forcing automatic updates off
+and hiding update UI; it can override `AutomaticUpdates Enabled` or removal. It does not write
+this artifact's mail/calendar/AddinList settings. Full optimization can also overwrite Office
+templates. Choose the profile deliberately; no promise is made that VDI customizations run last.
 
-### 3. Registry Configuration
+### Session-host JSON and Portal
 
-- Calendar sync settings (`CalendarSyncWindowSetting`, `CalendarSyncWindowSettingMonths`) are written directly to the Default User hive because they are **not ADMX-backed** — Outlook reads them from a non-policy registry path
-- All other policy values are written via Registry.pol (PReg); bundled templates are required
+Use for an already provisioned image with Office installed:
 
-### 4. Policy Application
+```json
+{
+  "sessionHostCustomizations": {
+    "value": [
+      {
+        "name": "OfficePolicy",
+        "blobNameOrUri": "Configure-Office365Policy.zip",
+        "arguments": "-EmailCacheTime '1 month' -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1})"
+      }
+    ]
+  }
+}
+```
 
-- Writes settings directly to `Registry.pol` in MS-GPREG (PReg) binary format — no LGPO.exe or internet access required for the policy write step
-- Updates `gpt.ini` so the Group Policy client on deployed session hosts knows to process the Registry CSE
-- `gpupdate` is intentionally not called during image build; the GP client processes `Registry.pol` automatically at startup/logon on deployed machines
-
-## Policy Settings Applied
+Image Build: enable **Add VDI Custom Software**, then **Custom Scripts and Software** →
+**Name** `OfficePolicy`, **Blob Name (or URI)** `Configure-Office365Policy.zip`.
+Host Pool / Session Hosts: **Customizations** → **Name** `OfficePolicy`,
+**Blob Name or URI** `Configure-Office365Policy.zip`. In either **Arguments**, enter:
 
 ```text
-Computer Configuration
-└── Administrative Templates
-    └── Microsoft Office 2016 (Machine)
-        └── Updates
-            ├── Hide Update Notifications: [Enabled]          (always)
-            ├── Hide Enable/Disable Updates: [Enabled]        (always)
-            └── Enable Automatic Updates: [Per -AutomaticUpdates; default Disabled]
-
-User Configuration
-└── Administrative Templates
-    └── Microsoft Office 2016
-        ├── Miscellaneous
-        │   └── Insider Slab Behavior: [2 = do not show insider prompts]  (always)
-        └── Microsoft Outlook 2016
-            └── Account Settings > Exchange > Cached Exchange Mode
-                ├── Use Cached Exchange Mode: [Enabled when mail/active calendar window configured]
-                └── Download email for the past: [Per -EmailCacheTime]
-
-Default User hive  (not ADMX-backed; written directly to Default\NTUSER.dat)
-└── Software\Microsoft\Office\16.0\Outlook\Cached Mode
-    ├── CalendarSyncWindowSetting: [Per -CalendarWindowScope]
-    └── CalendarSyncWindowSettingMonths: [Per -CalendarWindowMonths; active scope only]
+-EmailCacheTime '1 month' -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1})
 ```
 
-## Registry Locations
+These are parameter excerpts, not full deployments. Supply the approved artifact container and
+identity. Follow [quoting arguments](../../../docs/contribute/artifact-readme-template.md#quoting-arguments);
+Portal accepts literals directly, JSON escapes double quotes/backslashes, and neither accepts secrets.
 
-### Office Updates (Computer — policy path)
+## Outlook add-ins (admin-managed)
 
-```text
-HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate
-  HideUpdateNotifications:  1  (always)
-  HideEnableDisableUpdates: 1  (always)
-  EnableAutomaticUpdates:   0  (default; controlled by -AutomaticUpdates)
-```
+### Which kind of add-in do you have?
 
-### Insider prompts (User — policy path, written to User Registry.pol)
-
-```text
-HKCU:\Software\Policies\Microsoft\Office\16.0\Common
-  InsiderSlabBehavior: 2  (always)
-```
-
-### Outlook email cache (User — policy path, written to User Registry.pol)
-
-```text
-HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode
-  Enable:                1  (configured mail or active calendar window)
-  SyncWindowSetting:     [Value based on -EmailCacheTime]
-  SyncWindowSettingDays: [3, 7, or 14 for sub-month windows; otherwise 0]
-```
-
-### Outlook managed add-ins (User — policy path, written to User Registry.pol)
-
-```text
-HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList
-  <addin ProgID>: REG_SZ "0", "1", or "2"
-  (no policyon; approved editor-behavior exception)
-
-HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency
-  restricttolist: REG_DWORD 1 or 0 (only when explicitly Enabled or Disabled)
-```
-
-### Outlook calendar sync (NOT policy path — written to Default User hive)
-
-```text
-HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode
-  CalendarSyncWindowSetting:       [Value based on -CalendarWindowScope]
-  CalendarSyncWindowSettingMonths: [Value based on -CalendarWindowMonths]
-```
-
-> **Note:** CalendarSyncWindowSetting and CalendarSyncWindowSettingMonths are read by
-> Outlook from the non-policy registry path (`Microsoft\Office`, not `Policies\Microsoft\Office`).
-> The script writes them to the Default User hive (`C:\Users\Default\NTUSER.dat`) during
-> image build so every new user profile inherits the values at first logon.
-
-The AVD image article's sample places the calendar values under `Policies`. This artifact
-deliberately uses the non-policy path documented in the product-specific
-[Outlook performance reference](https://learn.microsoft.com/en-us/troubleshoot/outlook/performance/performance-issues-if-too-many-items-or-folders).
-These are preferences, not ADMX-backed policies; `gpresult` does not report them.
-
-## Email Cache Time Values
-
-| Setting | SyncWindowSetting | SyncWindowSettingDays | Description |
-| --- | :---: | :---: | --- |
-| 3 days | 0 | 3 | Cache last 3 days |
-| 1 week | 0 | 7 | Cache last week |
-| 2 weeks | 0 | 14 | Cache last 2 weeks |
-| 1 month | 1 | 0 | Cache last month |
-| 3 months | 3 | 0 | Cache last 3 months |
-| 6 months | 6 | 0 | Cache last 6 months |
-| 12 months | 12 | 0 | Cache last year |
-| 24 months | 24 | 0 | Cache last 2 years |
-| 36 months | 36 | 0 | Cache last 3 years |
-| 60 months | 60 | 0 | Cache last 5 years |
-| All | 0 | 0 | Cache all email |
-
-Both DWORD values are written for every configured email window, including zeros. Changing
-from a day-based window to months or **All** resets the day override to zero. **Unchanged**
-leaves both existing values untouched. **NotConfigured** removes both from User Registry.pol
-through deletion directives. There is no direct-registry policy fallback.
-
-The pairs match `outlk16.admx` policy `L_CachedExchangeModeSyncSlider` and the matching
-English ADML, corroborated by [Microsoft KB3115009](https://support.microsoft.com/help/3115009).
-This is the classic Outlook 16.0 Cached Exchange Mode policy, not a new Outlook setting.
-Validate the effective window after restarting classic Outlook; changing to **All** can
-substantially increase OST and FSLogix profile-container size.
-
-## Performance Recommendations
-
-Use the AVD image defaults as a starting point, then pilot offline-history requirements,
-calendar behavior and storage growth. Smaller windows reduce available offline history;
-they do not guarantee smaller existing containers or faster sign-in. Calendar-window
-changes do not remove existing downloaded calendar content. Follow Microsoft's supported
-clear-offline-items and resynchronization procedure when required; do not delete user profiles
-as a routine troubleshooting step.
-
-## Logging
-
-Logs are created in:
-
-```text
-C:\Windows\Logs\Configuration\Configure-Office365-<timestamp>.log
-```
-
-Log entries include:
-
-- ADMX/ADML file deployment
-- Policy application details
-- Registry value creation
-
-## Functions
-
-| Function | Description |
+| Kind | Admin action |
 | --- | --- |
-| `Get-InternetFile` | Downloads files from URLs |
-| `Get-InternetUrl` | Extracts download URLs from web pages |
-| `New-Log` | Initializes logging infrastructure |
-| `Set-PolicyRegistryValue` | Queues a registry value for writing to Registry.pol |
-| `Remove-PolicyRegistryValue` | Queues a registry value deletion in Registry.pol |
-| `Clear-PolicyRegistryKeyValues` | Queues removal of all values under a registry key in Registry.pol |
-| `Invoke-PolicyUpdate` | Flushes the queue to Registry.pol and updates gpt.ini |
-| `Set-RegistryValue` | Creates or updates registry values outside Group Policy |
-| `Write-Log` | Writes formatted log entries |
+| COM/VSTO in classic Outlook | Install separately, discover the exact ProgID under Verify, then use `OutlookManagedAddins`. |
+| Web add-in (Office Add-in) | Deploy centrally rather than bake into the image. Integrated apps is recommended when available; government/sovereign clouds may require the alternative centralized-deployment path. Check cloud, mailbox and add-in/client compatibility in [Microsoft's guidance](https://learn.microsoft.com/microsoft-365/admin/manage/centralized-deployment-of-add-ins). |
+| New Outlook for Windows | COM/VSTO is not supported; use compatible web add-ins, also usable by supported classic/web clients. See [new Outlook extensibility](https://learn.microsoft.com/office/dev/add-ins/outlook/one-outlook). |
 
-## Requirements
+### One, several, and blocked or user-configurable entries
 
-- **OS:** A currently supported Windows release for the selected AVD/Microsoft 365 deployment
-- **Permissions:** Administrator / SYSTEM
-- **PowerShell:** 5.1 or higher
-- **Microsoft 365:** A supported Microsoft 365 Apps release installed before this artifact;
-  calendar preferences were introduced in Click-to-Run 1810 (historical minimum, not a support claim)
-- **Network Access:** Not required; the complete staged artifact is required
-
-## Offline Usage
-
-Transfer the complete artifact folder, including `AdminTemplates` and its provenance notice,
-into `customer/artifacts/Configure-Office365Policy/`, then run
-`Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. The script only copies local templates;
-it never downloads or extracts an EXE. Missing required files fail rather than silently switching
-to a registry-only path. Already-installed templates do not replace the required artifact folder.
-
-## Troubleshooting
-
-### Common Issues
-
-**Issue:** Outlook still downloads all email
-
-- **Solution:** Verify effective User policy, both mail-window values, management precedence
-  and classic Outlook version; restart Outlook before assessing behavior
-
-**Issue:** Calendar sync settings not applied
-
-- **Solution:** Check the non-policy values in the affected user's registry. Test a new profile
-  separately from an existing FSLogix profile; `gpresult` does not show calendar preferences
-
-**Issue:** Office still updates automatically
-
-- **Solution:** Verify Computer Configuration policy; check Task Scheduler for Office Update tasks
-
-**Issue:** ADMX files not found
-
-- **Solution:** Stage the complete bundled `AdminTemplates` beside the script; already-installed
-  templates do not substitute for the artifact payload
-
-### Verification
-
-Check if policies were applied:
+Use when a required installed Teams add-in should remain enabled. Confirm `TeamsAddin.FastConnect`
+with the registry discovery below; [Microsoft's Teams troubleshooting guide](https://learn.microsoft.com/troubleshoot/microsoftteams/meetings/resolve-teams-meeting-add-in-issues)
+covers the matching classic Outlook add-in. Replace the vendor placeholder with an actual discovered ProgID:
 
 ```powershell
-# Check Office Update setting (Computer)
-Get-ItemProperty "HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate" -Name EnableAutomaticUpdates
+.\Configure-Office365.ps1 -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1})
+.\Configure-Office365.ps1 -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1}, @{'<Vendor.AddinProgID>'=1}) -EmailCacheTime '1 month'
+.\Configure-Office365.ps1 -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1}, @{'<Vendor.AddinProgID>'=0}) -OutlookBlockUnmanagedAddins Enabled
+.\Configure-Office365.ps1 -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1}, @{'<Vendor.AddinProgID>'=2}) -OutlookBlockUnmanagedAddins Enabled
+```
 
-# Check Outlook cache settings (User - run as user)
-Get-ItemProperty "HKCU:\SOFTWARE\Policies\Microsoft\Office\16.0\Outlook\Cached Mode"
+`0` always blocks, `1` always enables, `2` lets the user choose and exempts it from the unmanaged
+block. A nonempty list replaces **all** locally managed entries: include everything to retain.
+It emits delete-all first, then ProgID strings, with **no policyon** under the approved exception.
+The directive clears effective HKCU AddinList values when processed; it is not restricted to
+the policy file. It does not edit domain GPOs. Domain/MDM precedence and combined list behavior
+must be verified; do not assume local/domain lists merge or that the directive cannot interact.
+This setting does not install an add-in or prevent crash/load-failure disabling.
 
-# Check calendar preferences (User - run as user; new profiles inherit from Default User)
+### Reset or preserve management
+
+Use when releasing local management; the independent block policy must be considered separately:
+
+```powershell
+.\Configure-Office365.ps1 -OutlookManagedAddinsState Disabled
+.\Configure-Office365.ps1 -OutlookManagedAddinsState NotConfigured -OutlookBlockUnmanagedAddins NotConfigured
+.\Configure-Office365.ps1 -OutlookManagedAddinsState Unchanged -OutlookBlockUnmanagedAddins Unchanged
+.\Configure-Office365.ps1 -OutlookBlockUnmanagedAddins Disabled
+```
+
+Omitted/empty lists preserve management. Disabled retains delete-all only; NotConfigured removes
+the key's records, including old directives. Neither guarantees add-ins load. The block default
+does nothing, including during list reset; enabling it without `1`/`2` entries blocks all COM add-ins.
+
+## Verify
+
+### Discover the exact ProgID
+
+Run as the affected user on a reference session host after sign-in and launching the installed
+applications; per-user installers may register at first launch. The **key name** is the ProgID,
+not FriendlyName or LoadBehavior. Preserve spelling/capitalization. Inspect unversioned and
+versioned registration paths; both were found on the owner's machine:
+
+```powershell
+$roots = @(
+    'HKCU:\SOFTWARE\Microsoft\Office\Outlook\Addins',
+    'HKCU:\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins',
+    'HKLM:\SOFTWARE\Microsoft\Office\Outlook\Addins',
+    'HKLM:\SOFTWARE\Microsoft\Office\16.0\Outlook\Addins',
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Office\Outlook\Addins',
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Office\16.0\Outlook\Addins'
+)
+foreach ($root in $roots) {
+    if (Test-Path -LiteralPath $root) {
+        Get-ChildItem -LiteralPath $root | ForEach-Object {
+            $item = Get-ItemProperty -LiteralPath $_.PSPath
+            [pscustomobject]@{ ProgID = $_.PSChildName; FriendlyName = $item.FriendlyName; LoadBehavior = $item.LoadBehavior; Source = $root }
+        }
+    }
+}
+```
+
+Use 64-bit PowerShell on 64-bit Windows to inspect native and WOW6432Node machine registrations.
+HKCU belongs to the account running the command. A missing key is not an installation failure
+by itself. HKLM registration is machine-wide availability; the User policy controls the ProgID
+for users receiving policy and does not rewrite HKLM installation data. Microsoft lists both
+HKLM/HKCU as ProgID sources. Neither machine path existed in either view on the test machine;
+machine-registered enforcement is untested here.
+
+### Effective policy and application
+
+After User policy refresh/startup/sign-in, restart classic Outlook and run as the user:
+
+```powershell
+Get-ItemProperty 'HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList'
+Get-ItemProperty 'HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency'
+Get-ItemProperty 'HKCU:\Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode'
 Get-ItemProperty 'HKCU:\Software\Microsoft\Office\16.0\Outlook\Cached Mode'
-
-# Generate Group Policy report
-gpresult /h C:\Temp\gpresult.html
+gpresult /h "$env:TEMP\office-policy.html"
 ```
 
-## Best Practices
+Expect supplied ProgIDs as REG_SZ `0`/`1`/`2`, no policyon, and `restricttolist` DWORD `1`/`0`
+only when explicitly selected. Verify **File > Options > Add-ins**, then **Manage > COM Add-ins > Go**:
+`1` should be active/non-user-changeable, `0` blocked, `2` user-configurable. Test failures/crashes
+separately; an emitted registry value does not prove successful loading.
+Computer Office updates are under `HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Common\OfficeUpdate`.
+Logs: `C:\Windows\Logs\Configure-Office365Policy-<timestamp>.log`; wrapper:
+`C:\Windows\Logs\<customizationName>.log`.
 
-1. **Test First:** Test settings with pilot users before broad deployment
-2. **Profile Size:** Monitor FSLogix profile sizes after changing cache settings
-3. **Update Control:** Keep `AutomaticUpdates Disabled` only with a maintained image/patch lifecycle
-4. **Documentation:** Document cache settings for troubleshooting
-5. **Regular Review:** Review settings quarterly based on user feedback
+| Setting | Scope/path and encoding |
+| --- | --- |
+| Insider prompts | User `HKCU:\Software\Policies\Microsoft\Office\16.0\Common`, `InsiderSlabBehavior` DWORD `2`. |
+| Update UI and automatic updates | Computer OfficeUpdate path above: fixed `HideUpdateNotifications=1`, `HideEnableDisableUpdates=1`; `EnableAutomaticUpdates` DWORD Disabled `0` / Enabled `1`. |
+| Cached Mode | User policy Cached Mode path above: `Enable` DWORD `1` when required; month/day DWORD pairs in the parameter table. |
+| Calendar preferences | User non-policy Cached Mode path above, seeded in Default User only: `CalendarSyncWindowSetting` DWORD Disabled `0` / PrimaryCalendar `1` / AllCalendars `2`; `CalendarSyncWindowSettingMonths` DWORD `1`, `3`, `6`, or `12`. |
 
-## References
+### Policy sources and tested exception
 
-Policy evidence is the bundled `office16.admx` / `outlk16.admx` and matching English ADML:
-`L_EnableAutomaticUpdates`, `L_HideUpdateNotifications`, `L_HideEnableDisableUpdates`,
-`L_OfficeInsiderUserExperience`, `L_ConfigureCachedExchangeMode` and
-`L_CachedExchangeModeSyncSlider`, `L_ListOfManagedAddins`, and `L_BlockAllUnmanagedAddins`.
-Managed add-in entries are strings; the other ADMX-backed values managed here are DWORDs. Historical template
-support labels are not a current Office/Windows support guarantee. Domain/MDM policy can
-override local settings. Validate policy after startup/sign-in and an Office restart, including
-new and existing FSLogix profiles. Hidden update notifications do not hide deadline warnings
-or provide patching. Offline checks do not prove effective policy or application behavior.
+Bundled/local outlk16 ADMX and English ADML declare User `L_ListOfManagedAddins`, explicit-value
+list (no `additive` attribute), enabled `policyon` DWORD `1`, deletion on Disabled; both policy
+declarations/explanations match despite different file hashes. The list path is the AddinList
+path above. `L_BlockAllUnmanagedAddins` uses Resiliency `restricttolist` DWORD enabled `1`,
+disabled `0`. Category: Microsoft Outlook 2016 > Miscellaneous. Historical `SUPPORTED_Windows7`
+labels do not certify current editions/builds. ADMX alone does not prove domain/local precedence.
+Microsoft's [list schema](https://learn.microsoft.com/previous-versions/windows/desktop/policy/element-list)
+defaults absent `additive` to false but leaves its behavioral description unspecified; it does
+not establish the complete domain/local interaction for this policy.
 
-- [Install Office on an AVD custom VHD image](https://learn.microsoft.com/en-us/azure/virtual-desktop/install-office-on-wvd-master-image)
-- [Microsoft Outlook Performance Best Practices](https://support.microsoft.com/en-us/help/2768656)
-- [Office Administrative Template Files](https://www.microsoft.com/en-us/download/details.aspx?id=49030)
-- [Configure Outlook Cached Exchange Mode](https://learn.microsoft.com/en-us/outlook/troubleshoot/performance/performance-issues-if-too-many-items-or-folders)
+On 2027-01-02 the owner approved the observed editor behavior despite the `policyon=1` declaration:
+Windows Enterprise build **26300.10191**, display **26H2**, Microsoft 365 Apps x64 **16.0.20827.20002**.
+Registry ProductName reported Windows 10 Enterprise; no marketing-version inference is made.
 
-## Support
+| Editor state | Read-only Registry.pol/effective-user evidence and owner observation |
+| --- | --- |
+| Enabled | REG_SZ `**delvals.` (space + NUL), Teams `1`, VBA `0`, no policyon. Effective values matched; owner reported Outlook reflected the configured test. |
+| Disabled | Only delete-all (192 bytes); effective AddinList absent. Owner reported all add-ins enabled after relaunch. |
+| Not Configured after re-enabling | Header-only file (8 bytes, zero records); effective AddinList absent. Owner reported all add-ins available after relaunch. |
 
-For issues or questions related to this script, refer to the main repository documentation or contact your IT support team.
+The Not Configured cleanup mechanism was not traced; removing arbitrary files/values is not
+equivalent. These are distinct persisted states, not proof of all-client behavior. Capture
+commands did not modify local policy. Script-generated transitions, value `2`, blocking, domain/MDM
+combinations and existing FSLogix profiles are **untested in a live deployment**.
+Pilot Enabled → Disabled → Enabled → NotConfigured and block enabled/disabled/removed, including
+empty lists, on the target build. Check unrelated policy is retained and both blocked/preserved UX.
 
-## Updating Administrative Templates
+Calendar preferences use the non-policy path shown above, per the product reference; the WVD
+sample uses Policies. ADMX-backed User settings use Registry.pol instead of only Default User.
+Calendar writes seed new profiles only. Mail month/day pairs match outlk16
+`L_CachedExchangeModeSyncSlider`; update policy follows office16; Skype follows lync16
+`L_PolicySavePassword` under `HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Lync` (`savepassword` DWORD `1`/`0`).
 
-The ADMX and English ADML files are already included in [AdminTemplates](AdminTemplates/).
-To refresh them, run the [Prepare bundled artifact refresh PR workflow](../../../.github/workflows/refresh-bundled-artifacts.yml),
-or run this command from the repository root on a connected Windows system after establishing
-redistribution/repackaging rights:
+## Troubleshoot
 
-```powershell
-& ./tools/Update-RepositoryArtifactSnapshots.ps1 -PackageNames Office `
-  -ApprovalReference 'Your actual redistribution/repackaging approval record'
-```
+| Symptom | Cause and action |
+| --- | --- |
+| Add-in missing or still disabled | Confirm installation/ProgID/architecture, effective policy and load/crash cause; refresh policy and restart classic Outlook. |
+| All add-ins blocked after reset | Independent block remains enabled; explicitly disable/remove it or supply permitted `1`/`2` entries. |
+| Office updates remain disabled | NonPersistent optimizer runs later; review profile, domain policy and image-maintenance ownership. |
+| Calendar change absent | Existing profile was not reseeded; inspect user non-policy values and test a new profile. |
+| Missing templates or invalid input | Stage complete ADMX/English ADML; correct array/choice/companion constraints. No fallback or runtime extraction is performed. |
 
-Review the changes, then copy the updated `AdminTemplates` folder and
-[AdminTemplates.NOTICE.txt](AdminTemplates.NOTICE.txt) into
-`customer/artifacts/Configure-Office365Policy/` and rerun `Update-ImageArtifacts.ps1`.
-For disconnected environments, transfer the complete updated artifact through the approved process.
-See [scheduled artifact refresh](../../../docs/solutions/image-management/reference-artifact-authoring.md#scheduled-artifact-refresh) for workflow setup.
+## Air-gapped and offline
+
+Transfer this complete folder, including AdminTemplates and provenance notice, through the
+approved process. Stage under `customer/artifacts/Configure-Office365Policy`; use
+`Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. Existing installed templates do not
+replace the required package. No public runtime download is performed. Refresh templates using
+the [shared reviewed process](../../../docs/solutions/image-management/reference-artifact-authoring.md#refresh-administrative-templates).
+
+## Reference
+
+- [WVD Office image recommendations](https://learn.microsoft.com/azure/virtual-desktop/install-office-on-wvd-master-image)
+- [Managed add-in behavior and limitations](https://learn.microsoft.com/office/vba/outlook/concepts/getting-started/support-for-keeping-add-ins-enabled)
+- [Managed list and unmanaged blocking](https://learn.microsoft.com/office/troubleshoot/office-suite-issues/office-add-in-not-loaded)
+- [Calendar performance and preferences](https://learn.microsoft.com/troubleshoot/outlook/performance/performance-issues-if-too-many-items-or-folders)
+- [Skype provisioning precedence](https://learn.microsoft.com/skypeforbusiness/deploy/deploy-clients/configure-client-bootstrapping-policies)
+
+**Next:** [Package and deploy the artifact](../../../docs/solutions/image-management/artifacts.md).

@@ -52,6 +52,8 @@ expected to provide.
 
 ## Create an artifact
 
+Document each package using the [artifact README template](../../contribute/artifact-readme-template.md).
+
 Create a customer-owned folder from the repository root:
 
 ```powershell

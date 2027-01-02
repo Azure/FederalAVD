@@ -12,6 +12,7 @@
 The root README is the front door; the docs library holds detailed guidance. Cover pages next to deployment code stay at or below 80 lines and link to that library.
 
 - [Shared module contracts](shared-module-contracts.md)
+- [Artifact README template](artifact-readme-template.md)
 - [Session Host Replacer workbook telemetry](shr-workbook-telemetry.md)
 - [Template Spec packaging](template-spec-packaging.md)
 - [Naming internals](naming-internals.md)
