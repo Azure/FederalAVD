@@ -25,7 +25,7 @@ Use VM Applications only for independently installable/removable software, not p
 | [Configure-DotNetStrongNameValidation](Configure-DotNetStrongNameValidation/) | .NET strong-name validation configuration | Image / Host | No | None |
 | [Configure-EdgePolicy](Configure-EdgePolicy/) | Edge policies and client-certificate selection | Image / Host | No; staged templates | `ManagedSearchEngines`, `ResetPolicy` |
 | [Configure-LocalServiceAccount](Configure-LocalServiceAccount/) | Local account using a Key Vault secret | Host preferred | Key Vault connectivity | `AccountName`, `KeyVaultUri`, `SecretName` |
-| [Configure-Office365Policy](Configure-Office365Policy/) | Office image defaults and optional classic Outlook COM add-in management | Image VDI / Host | No; bundled templates | `EmailCacheTime`, `OutlookManagedAddins`, `OutlookBlockUnmanagedAddins` |
+| [Configure-Office365Policy](Configure-Office365Policy/) | Office image defaults and optional classic Outlook COM add-in management | Image / Host | No; bundled templates | `EmailCacheTime`, `OutlookManagedAddins`, `OutlookBlockUnmanagedAddins` |
 | [Configure-OneDrivePinnedFolders](Configure-OneDrivePinnedFolders/) | Per-user folder-pinning task | Image / Host | OneDrive runtime connectivity | `Folders`, `WaitTimeoutSeconds` |
 | [Configure-OneDrivePolicy](Configure-OneDrivePolicy/) | KFM, tenant allowlist and disk thresholds | Image VDI / Host | No to configure; OneDrive at runtime | `TenantId`, `RemoteAppShell`, `ResetPolicy` |
 | [Configure-PointAndPrintPolicy](Configure-PointAndPrintPolicy/) | Print-driver and approved-server policy | Image / Host | No | `ApprovedServers`, `RestrictDriverInstallationToAdministrators` |

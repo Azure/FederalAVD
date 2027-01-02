@@ -4,8 +4,8 @@
 # Office policy
 
 Stage Microsoft 365 local policy and classic Outlook calendar preferences on the VM.
-Use image-build `vdiCustomizations` after Office installation, or `sessionHostCustomizations`
-for host-specific settings; this is not a VM Application. Copy this folder into
+Use image-build `customizations` or `vdiCustomizations` after Office installation, or `sessionHostCustomizations`
+for host-specific settings; either image-build phase is valid. This is not a VM Application. Copy this folder into
 `customer/artifacts/Configure-Office365Policy` before customization. Complete bundled
 `AdminTemplates` are required; configuration needs no internet or LGPO.exe.
 
@@ -115,7 +115,7 @@ Use when choosing an approved image-maintenance policy or Skype password-storage
 
 ### Image-build JSON
 
-Use after Office installation; merge this excerpt into the ARM parameter file:
+Use after Office installation; this example selects the later phase. Use `customizations` instead to apply policy before Windows Update:
 
 ```json
 {
@@ -131,7 +131,7 @@ Use after Office installation; merge this excerpt into the ARM parameter file:
 }
 ```
 
-VDI customizations run after Windows Update and **before optimization**. NonPersistent full
+Both phases run after built-in Microsoft apps; `customizations` runs before Windows Update, while `vdiCustomizations` runs after it. Both run **before optimization**. NonPersistent full
 optimization later writes the same three Office update values, forcing automatic updates off
 and hiding update UI; it can override `AutomaticUpdates Enabled` or removal. It does not write
 this artifact's mail/calendar/AddinList settings. Full optimization can also overwrite Office
@@ -155,7 +155,7 @@ Use for an already provisioned image with Office installed:
 }
 ```
 
-Image Build: enable **Add VDI Custom Software**, then **Custom Scripts and Software** →
+Image Build: enable **Add Custom Software** for `customizations`, or **Add VDI Custom Software** for the later-phase example, then **Custom Scripts and Software** →
 **Name** `OfficePolicy`, **Blob Name (or URI)** `Configure-Office365Policy.zip`.
 Host Pool / Session Hosts: **Customizations** → **Name** `OfficePolicy`,
 **Blob Name or URI** `Configure-Office365Policy.zip`. In either **Arguments**, enter:
