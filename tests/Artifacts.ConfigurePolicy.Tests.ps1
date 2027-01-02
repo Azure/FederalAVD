@@ -1,3 +1,193 @@
+Describe 'Office Outlook managed add-in policies' {
+    BeforeAll {
+        $repoRoot = Split-Path -Parent $PSScriptRoot
+        $officePath = Join-Path $repoRoot 'customer-examples\artifacts\Configure-Office365Policy\Configure-Office365.ps1'
+        $ast = [Management.Automation.Language.Parser]::ParseFile($officePath, [ref]$null, [ref]$null)
+        foreach ($definition in $ast.FindAll({ param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) |
+            Where-Object Name -In @('Read-PRegFile', 'Write-PRegFile', 'Set-PRegEntry')) {
+            . ([scriptblock]::Create($definition.Extent.Text))
+        }
+        $script:_PRegEnc = [Text.Encoding]::Unicode
+        $addinKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency\AddinList'
+        $resiliencyKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency'
+        function Invoke-OfficeFixture {
+            param([hashtable]$Options = @{})
+            & $officePath -AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged @Options
+        }
+    }
+
+    BeforeEach {
+        $savedEnvironment = @{}
+        foreach ($name in @('SystemRoot', 'WINDIR', 'TEMP')) {
+            $savedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name)
+        }
+        $fixtureRoot = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+        $env:SystemRoot = Join-Path $fixtureRoot 'Windows'
+        $env:WINDIR = $env:SystemRoot
+        $env:TEMP = Join-Path $fixtureRoot 'Temp'
+        $null = New-Item -Path (Join-Path $env:SystemRoot 'Logs'), $env:TEMP -ItemType Directory -Force
+        $userPolicy = Join-Path $env:SystemRoot 'System32\GroupPolicy\User\Registry.pol'
+        $entries = [Collections.Generic.List[hashtable]]::new()
+        Set-PRegEntry $entries $addinKey '**DelVals.' 1 ([Text.Encoding]::Unicode.GetBytes(" `0"))
+        Set-PRegEntry $entries $addinKey 'Vendor.Stale' 1 ([Text.Encoding]::Unicode.GetBytes("2`0"))
+        Set-PRegEntry $entries $addinKey 'policyon' 4 ([BitConverter]::GetBytes([uint32]1))
+        Set-PRegEntry $entries $resiliencyKey 'restricttolist' 4 ([BitConverter]::GetBytes([uint32]1))
+        Set-PRegEntry $entries 'Software\Other' 'Preserve' 4 ([BitConverter]::GetBytes([uint32]42))
+        Write-PRegFile $userPolicy $entries
+    }
+
+    AfterEach {
+        foreach ($name in $savedEnvironment.Keys) {
+            [Environment]::SetEnvironmentVariable($name, $savedEnvironment[$name])
+        }
+    }
+
+    It 'parses and contains only ASCII' {
+        $errors = $null
+        $null = [Management.Automation.Language.Parser]::ParseFile($officePath, [ref]$null, [ref]$errors)
+        $errors | Should -BeNullOrEmpty
+        (Get-Content -LiteralPath $officePath) | Where-Object { $_ -match '[^\x00-\x7E]' } | Should -BeNullOrEmpty
+    }
+
+    It 'matches bundled ADMX and ADML for both User policies and records the policyon conflict' {
+        $templateRoot = Join-Path (Split-Path $officePath) 'AdminTemplates'
+        [xml]$admx = Get-Content (Join-Path $templateRoot 'outlk16.admx') -Raw
+        [xml]$adml = Get-Content (Join-Path $templateRoot 'en-us\outlk16.adml') -Raw
+        $managed = $admx.policyDefinitions.policies.policy | Where-Object name -eq 'L_ListOfManagedAddins'
+        $managed.class | Should -Be 'User'
+        $managed.key | Should -Be $addinKey
+        $managed.enabledList.item.valueName | Should -Be 'policyon'
+        $managed.enabledList.item.value.decimal.value | Should -Be '1'
+        $managed.elements.list.explicitValue | Should -Be 'true'
+        $block = $admx.policyDefinitions.policies.policy | Where-Object name -eq 'L_BlockAllUnmanagedAddins'
+        $block.class | Should -Be 'User'
+        $block.key | Should -Be $resiliencyKey
+        $block.valueName | Should -Be 'restricttolist'
+        $block.enabledValue.decimal.value | Should -Be '1'
+        $block.disabledValue.decimal.value | Should -Be '0'
+        $adml.policyDefinitionResources.resources.stringTable.string.id | Should -Contain 'L_ListOfManagedAddinsExplainText'
+        $adml.policyDefinitionResources.resources.stringTable.string.id | Should -Contain 'L_BlockAllUnmanagedAddinsExplainText'
+    }
+
+    It 'preserves both policies when omitted, empty or explicitly Unchanged' -TestCases @(
+        @{ Options = @{} }
+        @{ Options = @{ OutlookManagedAddins = @() } }
+        @{ Options = @{ OutlookManagedAddinsState = 'Unchanged'; OutlookBlockUnmanagedAddins = 'Unchanged' } }
+    ) {
+        param($Options)
+        $before = Read-PRegFile $userPolicy
+        Invoke-OfficeFixture $Options
+        $actual = Read-PRegFile $userPolicy
+        foreach ($key in @($addinKey, $resiliencyKey)) {
+            $expectedBytes = @($before | Where-Object Key -EQ $key | ForEach-Object { "$($_.Name):$($_.Type):$([Convert]::ToBase64String($_.Data))" })
+            $actualBytes = @($actual | Where-Object Key -EQ $key | ForEach-Object { "$($_.Name):$($_.Type):$([Convert]::ToBase64String($_.Data))" })
+            $actualBytes | Should -Be $expectedBytes
+        }
+    }
+
+    It 'replaces the list with ordered delete-all and strings 0, 1, 2, without policyon' {
+        Invoke-OfficeFixture @{ OutlookManagedAddins = @(@{'Vendor.Required'=1}, @{'Vendor.Blocked'='0'}, @{'Vendor.Optional'=2}) }
+        $actual = Read-PRegFile $userPolicy
+        $list = @($actual | Where-Object Key -EQ $addinKey)
+        $list.Count | Should -Be 4
+        $list[0].Name | Should -Be '**DelVals.'
+        $list[0].Type | Should -Be 1
+        [Text.Encoding]::Unicode.GetString($list[0].Data) | Should -BeExactly " `0"
+        foreach ($pair in @(@{Name='Vendor.Required';Value='1'}, @{Name='Vendor.Blocked';Value='0'}, @{Name='Vendor.Optional';Value='2'})) {
+            $entry = $list | Where-Object Name -EQ $pair.Name
+            $entry.Type | Should -Be 1
+            [Text.Encoding]::Unicode.GetString($entry.Data) | Should -BeExactly "$($pair.Value)`0"
+        }
+        @($actual | Where-Object { $_.Key -eq $resiliencyKey -and $_.Name -eq 'restricttolist' }).Count | Should -Be 1
+        @($actual | Where-Object Name -EQ 'Preserve').Count | Should -Be 1
+        Invoke-OfficeFixture @{ OutlookManagedAddins = @(@{'Vendor.Replacement'=2}) }
+        $actual = Read-PRegFile $userPolicy
+        @($actual | Where-Object Key -EQ $addinKey).Name | Should -Be @('**DelVals.', 'Vendor.Replacement')
+    }
+
+    It 'supports a single always-enabled managed object' {
+        Invoke-OfficeFixture @{ OutlookManagedAddins = @(@{'Vendor.Required'=1}) }
+        $actual = Read-PRegFile $userPolicy
+        $list = @($actual | Where-Object Key -EQ $addinKey)
+        $list.Name | Should -Be @('**DelVals.', 'Vendor.Required')
+        [Text.Encoding]::Unicode.GetString($list[1].Data) | Should -BeExactly "1`0"
+    }
+
+    It 'distinguishes Disabled from NotConfigured and can re-enable after either' -TestCases @(
+        @{ State = 'Disabled'; ExpectedNames = @('**DelVals.') }
+        @{ State = 'NotConfigured'; ExpectedNames = @() }
+    ) {
+        param($State, $ExpectedNames)
+        Invoke-OfficeFixture @{ OutlookManagedAddinsState = $State }
+        $actual = Read-PRegFile $userPolicy
+        $list = @($actual | Where-Object Key -EQ $addinKey)
+        $list.Count | Should -Be $ExpectedNames.Count
+        if ($ExpectedNames.Count) { $list[0].Name | Should -Be $ExpectedNames[0] }
+        @($actual | Where-Object Name -EQ 'restricttolist').Count | Should -Be 1
+        @($actual | Where-Object Name -EQ 'Preserve').Count | Should -Be 1
+        Invoke-OfficeFixture @{ OutlookManagedAddins = @(@{'Vendor.Required'=1}) }
+        $actual = Read-PRegFile $userPolicy
+        @($actual | Where-Object Key -EQ $addinKey).Name | Should -Be @('**DelVals.', 'Vendor.Required')
+    }
+
+    It 'writes only the independent User block policy for <State>' -TestCases @(
+        @{ State = 'Enabled'; ExpectedName = 'restricttolist'; Value = 1 }
+        @{ State = 'Disabled'; ExpectedName = 'restricttolist'; Value = 0 }
+        @{ State = 'NotConfigured'; ExpectedName = '**Del.restricttolist'; Value = $null }
+    ) {
+        param($State, $ExpectedName, $Value)
+        Invoke-OfficeFixture @{ OutlookBlockUnmanagedAddins = $State }
+        $actual = Read-PRegFile $userPolicy
+        $block = @($actual | Where-Object Key -EQ $resiliencyKey)
+        $block.Count | Should -Be 1
+        $block[0].Name | Should -Be $ExpectedName
+        if ($null -ne $Value) {
+            $block[0].Type | Should -Be 4
+            [BitConverter]::ToUInt32($block[0].Data, 0) | Should -Be $Value
+        }
+        @($actual | Where-Object Key -EQ $addinKey).Count | Should -Be 3
+        $machine = Read-PRegFile (Join-Path $env:SystemRoot 'System32\GroupPolicy\Machine\Registry.pol')
+        @($machine | Where-Object { $_.Key -match 'Outlook\\Resiliency' }).Count | Should -Be 0
+    }
+
+    It 'rejects malformed entries and conflicting inputs before any writes' -TestCases @(
+        @{ Options = @{ OutlookManagedAddins = @(@{}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=1;'B'=2}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{' A'=1}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A\B'=1}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'policyon'=1}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'**Del.A'=1}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=3}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=$true}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'='01'}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=$null}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}, @{'a'=2}) } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}); OutlookManagedAddinsState = 'Disabled' } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}); OutlookManagedAddinsState = 'NotConfigured' } }
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}); OutlookManagedAddinsState = 'Unchanged' } }
+    ) {
+        param($Options)
+        $before = [IO.File]::ReadAllBytes($userPolicy)
+        { Invoke-OfficeFixture $Options } | Should -Throw '*Outlook*'
+        [IO.File]::ReadAllBytes($userPolicy) | Should -Be $before
+        Test-Path (Join-Path $env:WINDIR 'PolicyDefinitions') | Should -BeFalse
+    }
+
+    It 'makes WhatIf write-free for configured lists and resets' -TestCases @(
+        @{ Options = @{ OutlookManagedAddins = @(@{'A'=1}); OutlookBlockUnmanagedAddins = 'Enabled' } }
+        @{ Options = @{ OutlookManagedAddinsState = 'Disabled' } }
+        @{ Options = @{ OutlookManagedAddinsState = 'NotConfigured'; OutlookBlockUnmanagedAddins = 'NotConfigured' } }
+    ) {
+        param($Options)
+        $before = [IO.File]::ReadAllBytes($userPolicy)
+        $Options.WhatIf = $true
+        Invoke-OfficeFixture $Options
+        [IO.File]::ReadAllBytes($userPolicy) | Should -Be $before
+        Test-Path (Join-Path $env:WINDIR 'PolicyDefinitions') | Should -BeFalse
+        Test-Path (Join-Path $env:SystemRoot 'System32\GroupPolicy\gpt.ini') | Should -BeFalse
+    }
+}
+
 Describe 'Bundled policy template packages' {
     BeforeAll {
         $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -1577,7 +1767,9 @@ Describe 'Configure artifact policy regressions' {
             $CalendarWindowScope = 'Unchanged'
             $CalendarWindowMonths = 1
             $AutomaticUpdates = 'Unchanged'
-            $OutlookAlwaysEnabledAddins = @()
+            $managedAddinEntries = [Collections.Generic.List[hashtable]]::new()
+            $OutlookManagedAddinsState = 'Enabled'
+            $OutlookBlockUnmanagedAddins = 'Unchanged'
             $SkypePasswordStorage = 'Unchanged'
             $cacheKey = 'Software\Policies\Microsoft\Office\16.0\Outlook\Cached Mode'
             Mock Get-ItemProperty { [pscustomobject]@{ Present = $true } }
@@ -1609,7 +1801,8 @@ Describe 'Configure artifact policy regressions' {
 
         It 'rejects invalid and duplicate ProgIDs before preview or writes' {
             foreach ($invalid in @(@(''), @(' bad'), @('Vendor\Addin'), @('policyon'), @('**Del.Test'), @('Vendor.Addin', 'vendor.addin'))) {
-                { & $officePath -WhatIf -OutlookAlwaysEnabledAddins $invalid } | Should -Throw '*OutlookAlwaysEnabledAddins*'
+                $objects = @($invalid | ForEach-Object { @{ $_ = 1 } })
+                { & $officePath -WhatIf -OutlookManagedAddins $objects } | Should -Throw '*OutlookManagedAddins*'
             }
         }
 
@@ -1825,7 +2018,7 @@ Describe 'Image Build browser policy customization pipeline' {
         $module | Should -Match "(?s)name: 'Arguments'\s+value: customization\.arguments!"
     }
 
-    It 'passes Office add-ins and Skype settings through the ZIP runner while retaining existing list instructions' {
+    It 'passes Office managed objects and Skype settings through the ZIP runner while replacing only the add-in list' {
         $artifact = 'Configure-Office365Policy'
         $artifactRoot = Join-Path $repoRoot "customer-examples\artifacts\$artifact"
         $artifactPath = Join-Path $artifactRoot 'Configure-Office365.ps1'
@@ -1863,7 +2056,7 @@ Describe 'Image Build browser policy customization pipeline' {
             Write-PRegFile -Path $userPolicy -Entries $entries
 
             $Name = $artifact
-            $Arguments = "-AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged -OutlookAlwaysEnabledAddins @('Vendor.Required','Vendor.Second') -SkypePasswordStorage Disabled"
+            $Arguments = "-AutomaticUpdates Unchanged -EmailCacheTime Unchanged -CalendarWindowScope Unchanged -OutlookManagedAddins @(@{'Vendor.Required'=1},@{'Vendor.Blocked'=0},@{'Vendor.Optional'=2}) -OutlookBlockUnmanagedAddins Enabled -SkypePasswordStorage Disabled"
             $Uri = 'https://artifacts.example.invalid/office.zip'
             $BlobStorageSuffix = 'storage.example.invalid'
             $UserAssignedIdentityClientId = ''
@@ -1878,20 +2071,22 @@ Describe 'Image Build browser policy customization pipeline' {
             @($list | Where-Object Name -EQ '**DelVals.').Count | Should -Be 1
             $list[0].Name | Should -Be '**DelVals.'
             @($list | Where-Object Name -EQ '**Del.Vendor.Required').Count | Should -Be 0
+            @($list | Where-Object Name -EQ 'Vendor.Existing').Count | Should -Be 0
             foreach ($pair in @(
-                @{ Name = 'Vendor.Existing'; Value = '2' }
                 @{ Name = 'Vendor.Required'; Value = '1' }
-                @{ Name = 'Vendor.Second'; Value = '1' }
+                @{ Name = 'Vendor.Blocked'; Value = '0' }
+                @{ Name = 'Vendor.Optional'; Value = '2' }
             )) {
                 $entry = @($list | Where-Object Name -EQ $pair.Name)
                 $entry.Count | Should -Be 1
                 $entry[0].Type | Should -Be 1
                 [Text.Encoding]::Unicode.GetString($entry[0].Data).TrimEnd([char]0) | Should -BeExactly $pair.Value
             }
-            $enabled = @($list | Where-Object Name -EQ 'policyon')
-            $enabled.Count | Should -Be 1
-            $enabled[0].Type | Should -Be 4
-            [BitConverter]::ToUInt32($enabled[0].Data, 0) | Should -Be 1
+            @($list | Where-Object Name -EQ 'policyon').Count | Should -Be 0
+            $block = @($actual | Where-Object { $_.Key -eq 'Software\Policies\Microsoft\Office\16.0\Outlook\Resiliency' -and $_.Name -eq 'restricttolist' })
+            $block.Count | Should -Be 1
+            $block[0].Type | Should -Be 4
+            [BitConverter]::ToUInt32($block[0].Data, 0) | Should -Be 1
             @($actual | Where-Object { $_.Key -eq 'Software\Other' -and $_.Name -eq 'Preserve' }).Count | Should -Be 1
             $machine = Read-PRegFile -Path (Join-Path $env:SystemRoot 'System32\GroupPolicy\Machine\Registry.pol')
             $skype = @($machine | Where-Object { $_.Key -eq 'SOFTWARE\Policies\Microsoft\Office\16.0\Lync' -and $_.Name -eq 'savepassword' })

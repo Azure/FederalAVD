@@ -23,8 +23,15 @@ A policy change requires both of these sources:
 2. Current official Microsoft Learn, Policy CSP, product policy, or product-group documentation.
 
 If the sources conflict, are version-mismatched, or do not document the intended outcome, stop and
-report the uncertainty. Do not implement a plausible substitute. For a setting with no ADMX backing,
-require explicit official Microsoft or vendor registry documentation and label it as non-ADMX.
+report the uncertainty rather than guessing. An owner may explicitly approve an exception for a
+specific setting when representative live evidence also conflicts with the sources: follow the
+observed Local Group Policy Editor behavior within the tested scope. Record the owner's decision,
+the conflicting sources and observations, the tested Windows and product versions, and remaining
+uncertainties in the owning documentation and completion report. Do not generalize an observation
+to untested versions, policy states, or management combinations; stop for any unverified behavior.
+An exception does not replace the required source review, regression tests, or live validation.
+For a setting with no ADMX backing, require explicit official Microsoft or vendor registry
+documentation and label it as non-ADMX.
 
 ## Procedure
 
@@ -67,4 +74,6 @@ require explicit official Microsoft or vendor registry documentation and label i
 
 Report the two authoritative sources used, exact policy mapping, supported scope and editions,
 profiles affected, preserved behavior, executable validation, and whether live Windows behavior was
-verified. Separate proven configuration facts from expected client behavior.
+verified. For an owner-approved exception, include the decision, conflicting evidence, tested
+versions and scope, and remaining uncertainties. Separate proven configuration facts from expected
+client behavior.
