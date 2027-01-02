@@ -8,7 +8,10 @@ the gallery image as the release artifact. Refresh the image, validate the exact
 version, and update session hosts through the lifecycle model selected at deployment
 time. Routine image updates do not require redeploying the host-pool infrastructure.
 
-![Day 2 operations at a glance](../images/day2-operations.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/day2-operations-dark.png">
+  <img alt="Day 2 operations at a glance" src="../images/day2-operations.png">
+</picture>
 
 ## Operating model
 

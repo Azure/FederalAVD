@@ -5,7 +5,10 @@
 
 ## 1. Find the blocker before changing anything
 
-![Is my replacement stuck? Check the workbook first. Waiting: grace period, scaling-plan pause or deployment in progress, so wait. Blocked: missing permission, tag mismatch, quota or image not replicated, so fix the cause. Stopped: the operation shows NeedsAttention, so fix the cause and then run checked recovery.](../../images/shr-operator-triage.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/shr-operator-triage-dark.png">
+  <img alt="Is my replacement stuck? Check the workbook first. Waiting: grace period, scaling-plan pause or deployment in progress, so wait. Blocked: missing permission, tag mismatch, quota or image not replicated, so fix the cause. Stopped: the operation shows NeedsAttention, so fix the cause and then run checked recovery." src="../../images/shr-operator-triage.png">
+</picture>
 
 *If the operation shows `NeedsAttention`, treat it as Stopped even when the cause is a permission or quota problem. Later successful runs do not recover it.*
 

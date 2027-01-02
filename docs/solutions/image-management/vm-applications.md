@@ -13,7 +13,10 @@ VM Applications are an application-delivery choice, not a host-pool management a
 keep independently versioned software outside a session-host image while the selected host-pool
 model continues to own VM creation and replacement.
 
-![One image, many host pools](../../images/vm-apps-one-image-many-pools.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/vm-apps-one-image-many-pools-dark.png">
+  <img alt="One image, many host pools" src="../../images/vm-apps-one-image-many-pools.png">
+</picture>
 
 Image Build bakes the OS baseline and shared settings into one image. Each host pool's resource group gets its own app list from the Session Host Policy assignment.
 
@@ -74,7 +77,10 @@ This workflow reuses the existing Image Management resources:
 
 ## When Session Hosts Get Apps
 
-![When do session hosts get apps?](../../images/vm-apps-when-hosts-get-apps.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/vm-apps-when-hosts-get-apps-dark.png">
+  <img alt="When do session hosts get apps?" src="../../images/vm-apps-when-hosts-get-apps.png">
+</picture>
 
 - **New host:** Policy adds the apps on creation, including deployment, scale-out, and Session Host Replacer hosts, once the assignment is effective.
 - **New app version:** Publish the version, then update pinned policy assignments or use `latest` for new hosts. Publishing alone does not update existing hosts. Policy treats an older resolved version as compliant with `latest`, so remediation alone does not force an upgrade.

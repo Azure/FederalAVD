@@ -13,7 +13,10 @@ private endpoint is required for the Automation Account.
 The account disables public inbound access and local authentication. The runbook's sandbox
 still needs outbound access to the Microsoft 365 IP/URL service and the cloud's ARM endpoint.
 
-![Two ways to use the M365 route table](../../images/m365-routes-two-patterns.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/m365-routes-two-patterns-dark.png">
+  <img alt="Two ways to use the M365 route table" src="../../images/m365-routes-two-patterns.png">
+</picture>
 
 _Attach the managed route table to the host pool subnet (A) or Azure Firewall subnet (B)._
 

@@ -33,7 +33,10 @@ else. SHR manages that transition in small, checked batches rather than replacin
    validated hosts to autoscale, and completes old-host and required device-record cleanup. It saves
    progress so a restart or failed deployment does not lose track of hosts still needing recovery.
 
-![Life of one replacement: the old host drains, waits out the grace period and is removed; the new host is deployed from the session host Template Spec, verified and handed back to autoscale.](../../images/shr-replacement-lifecycle.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/shr-replacement-lifecycle-dark.png">
+  <img alt="Life of one replacement: the old host drains, waits out the grace period and is removed; the new host is deployed from the session host Template Spec, verified and handed back to autoscale." src="../../images/shr-replacement-lifecycle.png">
+</picture>
 
 *With shutdown retention enabled, SideBySide shuts old hosts down and keeps them until retention expires instead of removing them right away.*
 
@@ -46,7 +49,10 @@ an eligible image update or an operator-authorized manual operation, not an app 
 
 ## Choose the Capacity Trade-Off
 
-![SideBySide deploys new hosts before draining and removing old ones; DeleteFirst drains a capacity-safe batch, deletes it, and redeploys with the same names.](../../images/shr-replacement-modes.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/shr-replacement-modes-dark.png">
+  <img alt="SideBySide deploys new hosts before draining and removing old ones; DeleteFirst drains a capacity-safe batch, deletes it, and redeploys with the same names." src="../../images/shr-replacement-modes.png">
+</picture>
 
 DeleteFirst keeps a minimum number of healthy hosts online:
 

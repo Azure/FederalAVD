@@ -9,7 +9,10 @@ Create and use Image Management artifacts for image builds and session-host cust
 
 An artifact is either a ZIP containing exactly one root-level PowerShell entry script and its required payloads, or a single EXE, MSI, BAT, or PS1 file. Image-build and session-host customizations run an artifact during provisioning; a VM Application publishes an independently versioned package with install and remove commands. Uploading a ZIP does not publish or assign a VM Application. See the [VM Applications guide](vm-applications.md) for publication and assignment.
 
-![Update-ImageArtifacts.ps1 packages and uploads artifacts, the customization parameters declare them, and Bicep runs Invoke-Customization.ps1 for each one in order on the image build VM or session host.](../../images/artifact-flow.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/artifact-flow-dark.png">
+  <img alt="Update-ImageArtifacts.ps1 packages and uploads artifacts, the customization parameters declare them, and Bicep runs Invoke-Customization.ps1 for each one in order on the image build VM or session host." src="../../images/artifact-flow.png">
+</picture>
 
 The optimizer's Edge and Office policy packages are uploaded in step 1 but used directly by the optimizer, not declared as customizations.
 

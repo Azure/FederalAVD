@@ -42,7 +42,10 @@ Build a custom image or deploy advanced prerequisites first, then deploy the sam
 
 ## Built for compliance
 
-![Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own.](docs/images/compliance-built-in.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/compliance-built-in-dark.png">
+  <img alt="Compliance built in: secure defaults on by default, compliance options to turn on when required, and the controls you still own." src="docs/images/compliance-built-in.png">
+</picture>
 
 The **AVD Host Pool** Portal form starts from the most secure baseline. These protections are on in both the form and the template; verify image and regional support.
 
@@ -69,7 +72,10 @@ Pick your standard in [Compliance: start here](docs/plan/compliance/README.md#st
 
 FederalAVD uses **Azure Resource Manager, Bicep, PowerShell, and Azure Template Specs** to deploy and configure infrastructure.
 
-![Image-managed lifecycle: package artifacts, build the image, publish a Compute Gallery image version, replace session hosts, and run every host from the same image.](docs/images/image-managed-lifecycle.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/image-managed-lifecycle-dark.png">
+  <img alt="Image-managed lifecycle: package artifacts, build the image, publish a Compute Gallery image version, replace session hosts, and run every host from the same image." src="docs/images/image-managed-lifecycle.png">
+</picture>
 
 For first-time deployments, publish Template Specs and use their guided Azure portal forms.
 
@@ -79,7 +85,10 @@ For first-time deployments, publish Template Specs and use their guided Azure po
 
 Standard host pools support pooled and personal desktops; automated host pools use AVD-managed pooled hosts and preview capabilities in Azure Commercial. If unsure, choose a standard host pool.
 
-![Which host pool do I deploy? Government, Secret, Top Secret, or personal desktops: Standard. Otherwise choose Automated only if you want AVD to manage VMs and accept a preview API; if unsure, choose Standard.](docs/images/host-pool-decision.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/host-pool-decision-dark.png">
+  <img alt="Which host pool do I deploy? Government, Secret, Top Secret, or personal desktops: Standard. Otherwise choose Automated only if you want AVD to manage VMs and accept a preview API; if unsure, choose Standard." src="docs/images/host-pool-decision.png">
+</picture>
 
 [Compare Host Pool Management Options](docs/plan/host-pool-types.md)
 
@@ -87,7 +96,10 @@ Standard host pools support pooled and personal desktops; automated host pools u
 
 ## After day 1
 
-![Day 2 operations at a glance](docs/images/day2-operations.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/day2-operations-dark.png">
+  <img alt="Day 2 operations at a glance" src="docs/images/day2-operations.png">
+</picture>
 
 Start with [Run FederalAVD after day 1](docs/operate/README.md) for the connected-cloud operating routine.
 

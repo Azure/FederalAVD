@@ -12,7 +12,10 @@ For parameter examples, see [resiliency configuration](resiliency-configuration.
 
 ## At a glance
 
-![Two regions, active and standby. Users connect to the primary region; you move them to the standby region because failover is not automatic. Each region has a host pool, profile storage, and a Compute Gallery. Primary: host pool across zones, Premium zone-redundant profile storage, image built here. Standby: warm host pool with VMs off or cold host pool with no VMs yet, its own profile storage, and a copy of every image. Each build copies the image to the standby gallery. Optional Cloud Cache copies profiles both ways. OneDrive Known Folder Move keeps Desktop, Documents, and Pictures in every region.](../images/bcdr-two-regions.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../images/bcdr-two-regions-dark.png">
+  <img alt="Two regions, active and standby. Users connect to the primary region; you move them to the standby region because failover is not automatic. Each region has a host pool, profile storage, and a Compute Gallery. Primary: host pool across zones, Premium zone-redundant profile storage, image built here. Standby: warm host pool with VMs off or cold host pool with no VMs yet, its own profile storage, and a copy of every image. Each build copies the image to the standby gallery. Optional Cloud Cache copies profiles both ways. OneDrive Known Folder Move keeps Desktop, Documents, and Pictures in every region." src="../images/bcdr-two-regions.png">
+</picture>
 
 This picture covers pooled host pools. For personal host pools, see [Personal Host Pool VM Backup](#personal-host-pool-vm-backup).
 

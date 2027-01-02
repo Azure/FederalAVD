@@ -12,7 +12,10 @@ receive desktop access, and prepare the appropriate credentials or existing cred
 See [identity parameters](../../../deployments/hostpools/README.md#identity--authentication) and the
 [identity solutions overview](../../plan/identity.md#identity-solutions).
 
-![Identity picker: Active Directory Domain Services and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only and Entra ID storage keys use Entra-joined hosts. AD DS is the only option for Azure NetApp Files, cloud-only Entra Kerberos is Azure Commercial only, and with storage keys every host can open every profile.](../../images/identity-profile-storage.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/identity-profile-storage-dark.png">
+  <img alt="Identity picker: Active Directory Domain Services and Entra Domain Services use domain-joined hosts; Entra Kerberos hybrid, Entra Kerberos cloud-only and Entra ID storage keys use Entra-joined hosts. AD DS is the only option for Azure NetApp Files, cloud-only Entra Kerberos is Azure Commercial only, and with storage keys every host can open every profile." src="../../images/identity-profile-storage.png">
+</picture>
 
 In the Portal form, choose **Session Host Join Type** under **Session Hosts > Virtual Machine Identity**. For **Microsoft Entra joined** hosts that use FSLogix, also choose **FSLogix Authentication Method** on **User Profiles**. The form sets `identitySolution` from those choices.
 
@@ -46,7 +49,10 @@ See [image parameters](../../../deployments/hostpools/README.md#extended-paramet
 
 If you build a custom image, select the [VDI optimization profile](../image-build/plan.md#choose-a-vdi-optimization-profile) that matches this pool type: Persistent for personal, NonPersistent for pooled.
 
-![Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts.](../../images/match-image-to-pool.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../images/match-image-to-pool-dark.png">
+  <img alt="Match your image to your pool: Persistent for personal hosts patched in place, NonPersistent for pooled hosts replaced from a new image; do not put a NonPersistent image on personal hosts." src="../../images/match-image-to-pool.png">
+</picture>
 
 | Parameter | Use |
 | --- | --- |
