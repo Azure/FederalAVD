@@ -25,12 +25,12 @@ password storage are optional admin choices, **not** that image baseline.
 | `CalendarWindowScope` | `PrimaryCalendar` | `Disabled`, `PrimaryCalendar`, `AllCalendars`, `Unchanged`, `NotConfigured` | `AllCalendars` | Disabled stops date-window filtering, not calendar synchronization. Default User only. |
 | `CalendarWindowMonths` | `1` | `1`, `3`, `6`, `12` | `3` | Explicit months require PrimaryCalendar or AllCalendars; other scopes reject them before writes. |
 | `OutlookManagedAddins` | Empty | Array of single-ProgID objects with integer/string `0`, `1`, `2` | `@(@{'TeamsAddin.FastConnect'=1})` | Nonempty Enabled list replaces the complete local list. Empty/omitted preserves it. |
-| `OutlookManagedAddinsState` | `Enabled` | `Enabled`, `Disabled`, `Unchanged`, `NotConfigured` | `NotConfigured` | Disabled retains delete-all only; NotConfigured removes this key's policy records. Entries require Enabled. |
+| `OutlookManagedAddinsState` | `Enabled` | `Enabled`, `Disabled`, `Unchanged`, `NotConfigured` | `NotConfigured` | Disabled keeps an instruction to clear the existing list; NotConfigured removes this key's policy records. Entries require Enabled. |
 | `OutlookBlockUnmanagedAddins` | `Unchanged` | `Enabled`, `Disabled`, `Unchanged`, `NotConfigured` | `Enabled` | Independent; default performs no write/removal. Enabled with no permitted entries blocks every COM add-in. |
 | `SkypePasswordStorage` | `Unchanged` | `Enabled`, `Disabled`, `Unchanged`, `NotConfigured` | `Disabled` | Skype for Business only, not Teams/Windows credential storage. Server provisioning can override it. |
 
-`Unchanged` means no write. `NotConfigured` removes the local setting, not other management or
-application/profile state; the managed-list removal differs from a persisted delete-all.
+`Unchanged` means no write. `NotConfigured` removes the local setting, not other management or application/profile state.
+For managed add-ins, Disabled keeps an instruction that clears the existing list when policy is processed. NotConfigured removes the list's local policy records, including that clearing instruction.
 Mail or active calendar windows enable Cached Mode. Removing mail settings also removes managed
 Cached Mode Enable unless an active calendar window still requires it; it does not force Online
 mode or erase an OST. Disabled calendar scope leaves an existing months value dormant.
@@ -180,23 +180,37 @@ Portal accepts literals directly, JSON escapes double quotes/backslashes, and ne
 
 ### One, several, and blocked or user-configurable entries
 
-Use when a required installed Teams add-in should remain enabled. Confirm `TeamsAddin.FastConnect`
-with the registry discovery below; [Microsoft's Teams troubleshooting guide](https://learn.microsoft.com/troubleshoot/microsoftteams/meetings/resolve-teams-meeting-add-in-issues)
-covers the matching classic Outlook add-in. Replace the vendor placeholder with an actual discovered ProgID:
+Confirm `TeamsAddin.FastConnect` under Verify; [Microsoft's Teams troubleshooting guide](https://learn.microsoft.com/troubleshoot/microsoftteams/meetings/resolve-teams-meeting-add-in-issues) covers the matching classic Outlook add-in.
+Replace `<Vendor.AddinProgID>` with the ProgID found under Verify.
+
+Use when you want to keep the Teams Meeting add-in always on:
 
 ```powershell
 .\Configure-Office365.ps1 -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1})
+```
+
+Use when you want to keep Teams plus your line-of-business add-in always on:
+
+```powershell
 .\Configure-Office365.ps1 -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1}, @{'<Vendor.AddinProgID>'=1}) -EmailCacheTime '1 month'
+```
+
+Use when you want to block one named add-in and block everything not on the list:
+
+```powershell
 .\Configure-Office365.ps1 -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1}, @{'<Vendor.AddinProgID>'=0}) -OutlookBlockUnmanagedAddins Enabled
+```
+
+Use when you want to let users choose for one add-in, and block everything not on the list:
+
+```powershell
 .\Configure-Office365.ps1 -OutlookManagedAddins @(@{'TeamsAddin.FastConnect'=1}, @{'<Vendor.AddinProgID>'=2}) -OutlookBlockUnmanagedAddins Enabled
 ```
 
-`0` always blocks, `1` always enables, `2` lets the user choose and exempts it from the unmanaged
-block. A nonempty list replaces **all** locally managed entries: include everything to retain.
-It emits delete-all first, then ProgID strings, with **no policyon** under the approved exception.
-The directive clears effective HKCU AddinList values when processed; it is not restricted to
-the policy file. It does not edit domain GPOs. Domain/MDM precedence and combined list behavior
-must be verified; do not assume local/domain lists merge or that the directive cannot interact.
+`0` always blocks, `1` always enables, `2` lets the user choose and exempts it from the unmanaged block. A nonempty list replaces **all** locally managed entries: include everything to retain.
+It clears the existing list first when policy is processed, then applies the supplied ProgIDs, with **no policyon** under the approved exception.
+This clears effective HKCU AddinList values, not just policy-file records; it does not edit domain GPOs.
+Domain/MDM precedence and combined list behavior must be verified; do not assume local/domain lists merge or that clearing cannot interact with them.
 This setting does not install an add-in or prevent crash/load-failure disabling.
 
 ### Reset or preserve management
@@ -210,9 +224,8 @@ Use when releasing local management; the independent block policy must be consid
 .\Configure-Office365.ps1 -OutlookBlockUnmanagedAddins Disabled
 ```
 
-Omitted/empty lists preserve management. Disabled retains delete-all only; NotConfigured removes
-the key's records, including old directives. Neither guarantees add-ins load. The block default
-does nothing, including during list reset; enabling it without `1`/`2` entries blocks all COM add-ins.
+Omitted/empty lists preserve management. Disabled keeps only the instruction to clear the list; NotConfigured removes the key's records, including that instruction. Neither guarantees add-ins load.
+The block default does nothing, including during list reset; enabling it without `1`/`2` entries blocks all COM add-ins.
 
 ## Verify
 
@@ -221,7 +234,7 @@ does nothing, including during list reset; enabling it without `1`/`2` entries b
 Run as the affected user on a reference session host after sign-in and launching the installed
 applications; per-user installers may register at first launch. The **key name** is the ProgID,
 not FriendlyName or LoadBehavior. Preserve spelling/capitalization. Inspect unversioned and
-versioned registration paths; both were found on the owner's machine:
+versioned registration paths; both were found on a maintainer test machine:
 
 ```powershell
 $roots = @(
@@ -276,41 +289,6 @@ Logs: `C:\Windows\Logs\Configure-Office365Policy-<timestamp>.log`; wrapper:
 | Cached Mode | User policy Cached Mode path above: `Enable` DWORD `1` when required; month/day DWORD pairs in the parameter table. |
 | Calendar preferences | User non-policy Cached Mode path above, seeded in Default User only: `CalendarSyncWindowSetting` DWORD Disabled `0` / PrimaryCalendar `1` / AllCalendars `2`; `CalendarSyncWindowSettingMonths` DWORD `1`, `3`, `6`, or `12`. |
 
-### Policy sources and tested exception
-
-Bundled/local outlk16 ADMX and English ADML declare User `L_ListOfManagedAddins`, explicit-value
-list (no `additive` attribute), enabled `policyon` DWORD `1`, deletion on Disabled; both policy
-declarations/explanations match despite different file hashes. The list path is the AddinList
-path above. `L_BlockAllUnmanagedAddins` uses Resiliency `restricttolist` DWORD enabled `1`,
-disabled `0`. Category: Microsoft Outlook 2016 > Miscellaneous. Historical `SUPPORTED_Windows7`
-labels do not certify current editions/builds. ADMX alone does not prove domain/local precedence.
-Microsoft's [list schema](https://learn.microsoft.com/previous-versions/windows/desktop/policy/element-list)
-defaults absent `additive` to false but leaves its behavioral description unspecified; it does
-not establish the complete domain/local interaction for this policy.
-
-On 2027-01-02 the owner approved the observed editor behavior despite the `policyon=1` declaration:
-Windows Enterprise build **26300.10191**, display **26H2**, Microsoft 365 Apps x64 **16.0.20827.20002**.
-Registry ProductName reported Windows 10 Enterprise; no marketing-version inference is made.
-
-| Editor state | Read-only Registry.pol/effective-user evidence and owner observation |
-| --- | --- |
-| Enabled | REG_SZ `**delvals.` (space + NUL), Teams `1`, VBA `0`, no policyon. Effective values matched; owner reported Outlook reflected the configured test. |
-| Disabled | Only delete-all (192 bytes); effective AddinList absent. Owner reported all add-ins enabled after relaunch. |
-| Not Configured after re-enabling | Header-only file (8 bytes, zero records); effective AddinList absent. Owner reported all add-ins available after relaunch. |
-
-The Not Configured cleanup mechanism was not traced; removing arbitrary files/values is not
-equivalent. These are distinct persisted states, not proof of all-client behavior. Capture
-commands did not modify local policy. Script-generated transitions, value `2`, blocking, domain/MDM
-combinations and existing FSLogix profiles are **untested in a live deployment**.
-Pilot Enabled → Disabled → Enabled → NotConfigured and block enabled/disabled/removed, including
-empty lists, on the target build. Check unrelated policy is retained and both blocked/preserved UX.
-
-Calendar preferences use the non-policy path shown above, per the product reference; the WVD
-sample uses Policies. ADMX-backed User settings use Registry.pol instead of only Default User.
-Calendar writes seed new profiles only. Mail month/day pairs match outlk16
-`L_CachedExchangeModeSyncSlider`; update policy follows office16; Skype follows lync16
-`L_PolicySavePassword` under `HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Lync` (`savepassword` DWORD `1`/`0`).
-
 ## Troubleshoot
 
 | Symptom | Cause and action |
@@ -328,6 +306,27 @@ approved process. Stage under `customer/artifacts/Configure-Office365Policy`; us
 `Update-ImageArtifacts.ps1 -SkipDownloadingNewSources`. Existing installed templates do not
 replace the required package. No public runtime download is performed. Refresh templates using
 the [shared reviewed process](../../../docs/solutions/image-management/reference-artifact-authoring.md#refresh-administrative-templates).
+
+## Maintainer notes: policy sources and tested behavior
+
+Bundled/local outlk16 ADMX and English ADML declare User `L_ListOfManagedAddins`: explicit-value list (no `additive` attribute), enabled `policyon` DWORD `1`, deletion on Disabled. Policy declarations/explanations match despite different file hashes; the list uses the AddinList path above.
+`L_BlockAllUnmanagedAddins` uses Resiliency `restricttolist` DWORD enabled `1`, disabled `0`; category: Microsoft Outlook 2016 > Miscellaneous. Historical `SUPPORTED_Windows7` labels do not certify current editions/builds. ADMX alone does not prove domain/local precedence.
+Microsoft's [list schema](https://learn.microsoft.com/previous-versions/windows/desktop/policy/element-list) defaults absent `additive` to false but leaves its behavior unspecified; it does not establish the complete domain/local interaction for this policy.
+
+On 2027-01-02 maintainers approved following the observed editor behavior despite the `policyon=1` declaration. A maintainer test machine ran Windows Enterprise build **26300.10191**, display **26H2**, Microsoft 365 Apps x64 **16.0.20827.20002**. Registry ProductName reported Windows 10 Enterprise; no marketing-version inference is made.
+
+| Editor state | Read-only Registry.pol/effective-user evidence and maintainer observation |
+| --- | --- |
+| Enabled | REG_SZ `**delvals.` (delete-all, space + NUL), Teams `1`, VBA `0`, no policyon. Effective values matched; maintainers reported Outlook reflected the configured test. |
+| Disabled | Only delete-all (192 bytes); effective AddinList absent. Maintainers reported all add-ins enabled after relaunch. |
+| Not Configured after re-enabling | Header-only file (8 bytes, zero records); effective AddinList absent. Maintainers reported all add-ins available after relaunch. |
+
+The Not Configured cleanup mechanism was not traced; removing arbitrary files/values is not equivalent. These are distinct persisted states, not proof of all-client behavior. Capture commands did not modify local policy.
+Script-generated transitions, value `2`, blocking, domain/MDM combinations and existing FSLogix profiles are **untested in a live deployment**.
+Pilot Enabled → Disabled → Enabled → NotConfigured and block enabled/disabled/removed, including empty lists, on the target build. Check unrelated policy is retained and both blocked and preserved behavior work.
+
+Calendar preferences use the non-policy path above, per the product reference; the WVD sample uses Policies. ADMX-backed User settings use Registry.pol instead of only Default User; calendar writes seed new profiles only.
+Mail month/day pairs match outlk16 `L_CachedExchangeModeSyncSlider`; update policy follows office16; Skype follows lync16 `L_PolicySavePassword` under `HKLM:\SOFTWARE\Policies\Microsoft\Office\16.0\Lync` (`savepassword` DWORD `1`/`0`).
 
 ## Reference
 
